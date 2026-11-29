@@ -7,7 +7,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ProjectBeatEmUpRev is a side-scrolling 2.5D beat 'em up (a belt-scroller). Characters and props are 3D models viewed from a side-on camera.
 
 - **Gameplay references:** *Double Dragon Gaiden: Rise of the Dragons* and *Dragon's Crown Pro*, for combat feel and structure only (not their assets, names or levels).
-- **Stage:** early. The project is still close to the URP 3D template and has no gameplay scripts yet.
+- **Stage:** early. The first gameplay stage is `Assets/Scenes/Stage_01_NeonStreet.unity`.
+- **Features so far:**
+  - **Player input** (`Assets/Scripts/Player/PlayerInputBehavior.cs`): the Move action, plus 4 face-button actions (`ActionNorth/West/South/East` on I/J/K/L and the gamepad face buttons), exposed as events.
+  - **Player movement** (`Assets/Scripts/Player/PlayerController.cs`): 8-way movement on the X/Z plane through a CharacterController, with separate horizontal and depth speeds, left/right facing, and the Idle/Walk animation driven by the `IsWalking` parameter.
 
 ## Tech stack
 

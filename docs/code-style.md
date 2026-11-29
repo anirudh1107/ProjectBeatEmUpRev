@@ -8,3 +8,4 @@
 - Prefer to use hash IDs when working with animator parameters. Store the IDs in readonly fields.
 - Prefer to use OnSetup() for setting up components in the Unity.Behavior.Action class.
 - Prefer UnityAction over Action, including for event types;
+- Always update game overview section in Claud.md whenever new feature is added in the project. Mention major features and not update or upgrade of feature.
