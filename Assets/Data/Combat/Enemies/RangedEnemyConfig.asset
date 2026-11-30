@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3cbf95fef9c88964d88de7e4e8edf8c1, type: 3}
+  m_Name: RangedEnemyConfig
+  m_EditorClassIdentifier: Assembly-CSharp::Enemies.Ranged.RangedEnemyConfig
+  displayName: Bottle Thrower
+  isBoss: 0
+  superArmor: 0
+  horizontalSpeed: 2
+  depthSpeed: 1.5
+  arriveDistance: 0.3
+  hurtSlideDuration: 0.15
+  gravity: 25
+  minimumLaunchHeight: 0.3
+  downDuration: 1.1
+  getUpDuration: 0.5
+  corpseDuration: 1.5
+  blinkDuration: 0.6
+  preferredDistance: 6
+  minDistance: 3.5
+  maxThrowDistance: 8
+  alignTolerance: 0.25
+  screenMargin: 1
+  floorDepthRange: {x: 0.5, y: 6}
+  aimDuration: 0.9
+  throwCooldown: 2.5
+  windUpTime: 0.27
+  throwHeight: 1.3
+  projectilePrefab: {fileID: 1348844598319450347, guid: 98f72174a8192474b970aa6952c24c72, type: 3}
+  projectileAttack: {fileID: 11400000, guid: be4edc2f25c485a4a96dbd167d2050d5, type: 2}
+  projectileSpeed: 9
+  aimLineLength: 10

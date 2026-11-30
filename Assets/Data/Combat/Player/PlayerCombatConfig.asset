@@ -1,0 +1,49 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 304d9c606d0066a4a8ce9a57ce25b04c, type: 3}
+  m_Name: PlayerCombatConfig
+  m_EditorClassIdentifier: Assembly-CSharp::Player.Combat.PlayerCombatConfig
+  punchLight: {fileID: 11400000, guid: 7ddd6786ece28fc40a599156d16c7ffe, type: 2}
+  punchMedium: {fileID: 11400000, guid: e6c66d95bc43c514583b0379b6b9ef90, type: 2}
+  punchKnockout: {fileID: 11400000, guid: 53ca96967e12f9b47b7e694cf5325a43, type: 2}
+  kickLight: {fileID: 11400000, guid: 840852619db88da43a0937d1e4c0e743, type: 2}
+  kickMedium: {fileID: 11400000, guid: db552b53058bc1c4f86590b938493d29, type: 2}
+  kickKnockout: {fileID: 11400000, guid: 8546cd7ecbedc644fa31f6e7eae0bf41, type: 2}
+  comboRoutes:
+  - first: 0
+    second: 0
+    third: 0
+  - first: 0
+    second: 0
+    third: 1
+  - first: 0
+    second: 1
+    third: 1
+  - first: 1
+    second: 1
+    third: 1
+  - first: 1
+    second: 1
+    third: 0
+  - first: 1
+    second: 0
+    third: 0
+  comboResetTime: 0.35
+  perfectDefendWindow: 0.25
+  blockDamageMultiplier: 0.25
+  blockPushback: 0.15
+  minimumGuardTime: 0.15
+  dodgeDistance: 2.2
+  dodgeDuration: 0.4
+  dodgeCooldown: 0.25
+  dodgeDepthScale: 0.6
+  knockoutStunDuration: 0.8

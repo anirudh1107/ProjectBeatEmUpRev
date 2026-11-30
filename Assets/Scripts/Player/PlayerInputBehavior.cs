@@ -20,11 +20,15 @@ namespace Player
 
         public Vector2 MoveInput { get; private set; }
 
+        /// <summary>True while the East button is held (used for hold-to-guard).</summary>
+        public bool IsActionEastHeld { get; private set; }
+
         public event UnityAction<Vector2> MoveChanged;
         public event UnityAction ActionNorthPressed;
         public event UnityAction ActionWestPressed;
         public event UnityAction ActionSouthPressed;
         public event UnityAction ActionEastPressed;
+        public event UnityAction ActionEastReleased;
 
         private PlayerInput playerInput;
         private InputAction moveAction;
@@ -53,6 +57,7 @@ namespace Player
             actionWest.performed += OnActionWest;
             actionSouth.performed += OnActionSouth;
             actionEast.performed += OnActionEast;
+            actionEast.canceled += OnActionEastCanceled;
         }
 
         private void OnDisable()
@@ -63,8 +68,10 @@ namespace Player
             actionWest.performed -= OnActionWest;
             actionSouth.performed -= OnActionSouth;
             actionEast.performed -= OnActionEast;
+            actionEast.canceled -= OnActionEastCanceled;
 
             SetMoveInput(Vector2.zero);
+            IsActionEastHeld = false;
         }
 
         private void OnMove(InputAction.CallbackContext context)
@@ -89,6 +96,16 @@ namespace Player
 
         private void OnActionSouth(InputAction.CallbackContext context) => ActionSouthPressed?.Invoke();
 
-        private void OnActionEast(InputAction.CallbackContext context) => ActionEastPressed?.Invoke();
+        private void OnActionEast(InputAction.CallbackContext context)
+        {
+            IsActionEastHeld = true;
+            ActionEastPressed?.Invoke();
+        }
+
+        private void OnActionEastCanceled(InputAction.CallbackContext context)
+        {
+            IsActionEastHeld = false;
+            ActionEastReleased?.Invoke();
+        }
     }
 }

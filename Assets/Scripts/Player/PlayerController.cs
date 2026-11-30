@@ -1,16 +1,19 @@
+using Combat;
+using Player.Combat;
+using Player.States;
 using UnityEngine;
 
 namespace Player
 {
     /// <summary>
-    /// Moves the player on the X/Z plane in 8 directions using input from <see cref="PlayerInputBehavior"/>.
-    /// X (along the stage) and Z (depth / lane) have separate speeds. Also drives facing and the walk animation.
+    /// The player's state machine context. Owns the components and tunables the states share,
+    /// and forwards input, animation events and incoming hits to the active <see cref="PlayerState"/>.
+    /// Buttons: North = Punch, West = Kick, East = Defend (hold), South = Dodge.
     /// </summary>
-    [RequireComponent(typeof(CharacterController), typeof(PlayerInputBehavior))]
-    public class PlayerController : MonoBehaviour
+    [RequireComponent(typeof(CharacterController), typeof(PlayerInputBehavior), typeof(Health))]
+    [RequireComponent(typeof(Hitbox))]
+    public class PlayerController : MonoBehaviour, IDamageable
     {
-        private static readonly int IsWalkingHash = Animator.StringToHash("IsWalking");
-
         private static readonly Quaternion FacingRightRotation = Quaternion.Euler(0f, 90f, 0f);
         private static readonly Quaternion FacingLeftRotation = Quaternion.Euler(0f, -90f, 0f);
 
@@ -24,9 +27,16 @@ namespace Player
         [Tooltip("Stick values below this on an axis are treated as zero.")]
         [SerializeField, Range(0f, 1f)] private float inputDeadZone = 0.2f;
 
+        [Header("Combat")]
+        [Tooltip("Attacks, combo routes, defend and dodge tuning.")]
+        [SerializeField] private PlayerCombatConfig combatConfig;
+
         [Header("References")]
         [Tooltip("Animator of the character model. Found in children if left empty.")]
         [SerializeField] private Animator animator;
+
+        [Tooltip("Relay on the animator object that forwards animation events. Found on the animator if left empty.")]
+        [SerializeField] private AnimationEventRelay animationEventRelay;
 
         /// <summary>Snapped move direction: each axis is -1, 0 or 1 (x = stage X, y = depth Z).</summary>
         public Vector2 MoveDirection { get; private set; }
@@ -36,14 +46,41 @@ namespace Player
 
         public bool IsMoving => MoveDirection != Vector2.zero;
 
+        public float HorizontalSpeed => horizontalSpeed;
+
+        public float DepthSpeed => depthSpeed;
+
+        public PlayerCombatConfig Config => combatConfig;
+
+        public PlayerInputBehavior InputBehavior { get; private set; }
+
+        public Health Health { get; private set; }
+
+        public Hitbox Hitbox { get; private set; }
+
+        public ComboTracker Combo { get; private set; }
+
+        public PlayerStateMachine StateMachine { get; private set; }
+
+        public LocomotionState Locomotion { get; private set; }
+
+        public AttackState Attack { get; private set; }
+
+        public DefendState Defend { get; private set; }
+
+        public DodgeState Dodge { get; private set; }
+
+        public HitStunState HitStun { get; private set; }
+
         private CharacterController characterController;
-        private PlayerInputBehavior inputBehavior;
         private bool isWalking;
 
         private void Awake()
         {
             characterController = GetComponent<CharacterController>();
-            inputBehavior = GetComponent<PlayerInputBehavior>();
+            InputBehavior = GetComponent<PlayerInputBehavior>();
+            Health = GetComponent<Health>();
+            Hitbox = GetComponent<Hitbox>();
 
             if (animator == null)
             {
@@ -53,29 +90,66 @@ namespace Player
             if (animator != null)
             {
                 animator.applyRootMotion = false;
+
+                if (animationEventRelay == null)
+                {
+                    animationEventRelay = animator.GetComponent<AnimationEventRelay>();
+                }
+            }
+
+            if (combatConfig == null)
+            {
+                Debug.LogError("PlayerController needs a PlayerCombatConfig.", this);
             }
 
             FacingDirection = Vector3.Dot(transform.forward, Vector3.right) >= 0f ? 1 : -1;
+
+            Combo = new ComboTracker(combatConfig);
+            StateMachine = new PlayerStateMachine();
+            Locomotion = new LocomotionState(this);
+            Attack = new AttackState(this);
+            Defend = new DefendState(this);
+            Dodge = new DodgeState(this);
+            HitStun = new HitStunState(this);
+            StateMachine.Initialize(Locomotion);
         }
 
         private void OnEnable()
         {
-            inputBehavior.MoveChanged += OnMoveChanged;
-            inputBehavior.ActionNorthPressed += OnActionNorth;
-            inputBehavior.ActionWestPressed += OnActionWest;
-            inputBehavior.ActionSouthPressed += OnActionSouth;
-            inputBehavior.ActionEastPressed += OnActionEast;
+            InputBehavior.MoveChanged += OnMoveChanged;
+            InputBehavior.ActionNorthPressed += OnPunchPressed;
+            InputBehavior.ActionWestPressed += OnKickPressed;
+            InputBehavior.ActionEastPressed += OnDefendPressed;
+            InputBehavior.ActionEastReleased += OnDefendReleased;
+            InputBehavior.ActionSouthPressed += OnDodgePressed;
 
-            OnMoveChanged(inputBehavior.MoveInput);
+            if (animationEventRelay != null)
+            {
+                animationEventRelay.HitboxOnRaised += OnHitboxOn;
+                animationEventRelay.HitboxOffRaised += OnHitboxOff;
+                animationEventRelay.ComboWindowRaised += OnComboWindow;
+                animationEventRelay.ActionEndRaised += OnActionEnd;
+            }
+
+            OnMoveChanged(InputBehavior.MoveInput);
         }
 
         private void OnDisable()
         {
-            inputBehavior.MoveChanged -= OnMoveChanged;
-            inputBehavior.ActionNorthPressed -= OnActionNorth;
-            inputBehavior.ActionWestPressed -= OnActionWest;
-            inputBehavior.ActionSouthPressed -= OnActionSouth;
-            inputBehavior.ActionEastPressed -= OnActionEast;
+            InputBehavior.MoveChanged -= OnMoveChanged;
+            InputBehavior.ActionNorthPressed -= OnPunchPressed;
+            InputBehavior.ActionWestPressed -= OnKickPressed;
+            InputBehavior.ActionEastPressed -= OnDefendPressed;
+            InputBehavior.ActionEastReleased -= OnDefendReleased;
+            InputBehavior.ActionSouthPressed -= OnDodgePressed;
+
+            if (animationEventRelay != null)
+            {
+                animationEventRelay.HitboxOnRaised -= OnHitboxOn;
+                animationEventRelay.HitboxOffRaised -= OnHitboxOff;
+                animationEventRelay.ComboWindowRaised -= OnComboWindow;
+                animationEventRelay.ActionEndRaised -= OnActionEnd;
+            }
 
             MoveDirection = Vector2.zero;
             SetWalking(false);
@@ -83,16 +157,111 @@ namespace Player
 
         private void Update()
         {
-            Vector2 direction = MoveDirection;
-            Vector3 velocity = new Vector3(direction.x * horizontalSpeed, 0f, direction.y * depthSpeed);
+            StateMachine.CurrentState.Tick(Time.deltaTime);
+        }
 
-            if (velocity != Vector3.zero)
+        public HitResult ReceiveHit(in HitInfo hit)
+        {
+            if (Health.IsDead)
             {
-                characterController.Move(velocity * Time.deltaTime);
+                return HitResult.Ignored;
             }
 
-            UpdateFacing(direction.x);
-            SetWalking(IsMoving);
+            return StateMachine.CurrentState.HandleHit(hit);
+        }
+
+        /// <summary>True while the player is fenced into an X range (e.g. during an encounter).</summary>
+        public bool HasHorizontalLimits { get; private set; }
+
+        public Vector2 HorizontalLimits { get; private set; }
+
+        public void Move(Vector3 delta)
+        {
+            if (HasHorizontalLimits)
+            {
+                float x = transform.position.x;
+                float targetX = Mathf.Clamp(x + delta.x, HorizontalLimits.x, HorizontalLimits.y);
+                delta.x = targetX - x;
+            }
+
+            characterController.Move(delta);
+        }
+
+        /// <summary>Keeps the player between <paramref name="minX"/> and <paramref name="maxX"/> until cleared.</summary>
+        public void SetHorizontalLimits(float minX, float maxX)
+        {
+            HorizontalLimits = new Vector2(Mathf.Min(minX, maxX), Mathf.Max(minX, maxX));
+            HasHorizontalLimits = true;
+        }
+
+        public void ClearHorizontalLimits()
+        {
+            HasHorizontalLimits = false;
+        }
+
+        /// <summary>Half width of the player's collision capsule.</summary>
+        public float BodyRadius => characterController.radius;
+
+        /// <summary>Turns to face the direction of horizontal input. Zero input keeps the current facing.</summary>
+        public void UpdateFacing(float horizontalDirection)
+        {
+            if (horizontalDirection == 0f)
+            {
+                return;
+            }
+
+            SetFacing(horizontalDirection > 0f ? 1 : -1);
+        }
+
+        public void SetFacing(int direction)
+        {
+            if (direction == FacingDirection || direction == 0)
+            {
+                return;
+            }
+
+            FacingDirection = direction > 0 ? 1 : -1;
+            transform.rotation = FacingDirection > 0 ? FacingRightRotation : FacingLeftRotation;
+        }
+
+        public void SetWalking(bool walking)
+        {
+            if (isWalking == walking || animator == null)
+            {
+                return;
+            }
+
+            isWalking = walking;
+            animator.SetBool(PlayerAnimatorIds.IsWalking, isWalking);
+        }
+
+        /// <summary>Cross-fades to an animator state from its start.</summary>
+        public void PlayAnimation(int stateHash, float fadeDuration)
+        {
+            if (animator != null)
+            {
+                animator.CrossFadeInFixedTime(stateHash, fadeDuration, 0, 0f);
+            }
+        }
+
+        public void SetAttackSpeed(float speed)
+        {
+            if (animator != null)
+            {
+                animator.SetFloat(PlayerAnimatorIds.AttackSpeed, speed);
+            }
+        }
+
+        /// <summary>True once the given state is fully playing and has reached the end of its clip.</summary>
+        public bool HasAnimationFinished(int stateHash)
+        {
+            if (animator == null || animator.IsInTransition(0))
+            {
+                return false;
+            }
+
+            AnimatorStateInfo info = animator.GetCurrentAnimatorStateInfo(0);
+            return info.shortNameHash == stateHash && info.normalizedTime >= 1f;
         }
 
         private void OnMoveChanged(Vector2 input)
@@ -110,49 +279,22 @@ namespace Player
             return Mathf.Sign(value);
         }
 
-        private void UpdateFacing(float horizontalDirection)
-        {
-            if (horizontalDirection == 0f)
-            {
-                return;
-            }
+        private void OnPunchPressed() => StateMachine.CurrentState.OnPunch();
 
-            int newFacing = horizontalDirection > 0f ? 1 : -1;
-            if (newFacing == FacingDirection)
-            {
-                return;
-            }
+        private void OnKickPressed() => StateMachine.CurrentState.OnKick();
 
-            FacingDirection = newFacing;
-            transform.rotation = FacingDirection > 0 ? FacingRightRotation : FacingLeftRotation;
-        }
+        private void OnDefendPressed() => StateMachine.CurrentState.OnDefendPressed();
 
-        private void SetWalking(bool walking)
-        {
-            if (isWalking == walking || animator == null)
-            {
-                return;
-            }
+        private void OnDefendReleased() => StateMachine.CurrentState.OnDefendReleased();
 
-            isWalking = walking;
-            animator.SetBool(IsWalkingHash, isWalking);
-        }
+        private void OnDodgePressed() => StateMachine.CurrentState.OnDodge();
 
-        // Action button handlers: placeholders for combat / jump logic.
-        private void OnActionNorth()
-        {
-        }
+        private void OnHitboxOn(int stateHash) => StateMachine.CurrentState.OnHitboxOn(stateHash);
 
-        private void OnActionWest()
-        {
-        }
+        private void OnHitboxOff(int stateHash) => StateMachine.CurrentState.OnHitboxOff(stateHash);
 
-        private void OnActionSouth()
-        {
-        }
+        private void OnComboWindow(int stateHash) => StateMachine.CurrentState.OnComboWindow(stateHash);
 
-        private void OnActionEast()
-        {
-        }
+        private void OnActionEnd(int stateHash) => StateMachine.CurrentState.OnActionEnd(stateHash);
     }
 }

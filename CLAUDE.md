@@ -11,6 +11,29 @@ ProjectBeatEmUpRev is a side-scrolling 2.5D beat 'em up (a belt-scroller). Chara
 - **Features so far:**
   - **Player input** (`Assets/Scripts/Player/PlayerInputBehavior.cs`): the Move action, plus 4 face-button actions (`ActionNorth/West/South/East` on I/J/K/L and the gamepad face buttons), exposed as events.
   - **Player movement** (`Assets/Scripts/Player/PlayerController.cs`): 8-way movement on the X/Z plane through a CharacterController, with separate horizontal and depth speeds, left/right facing, and the Idle/Walk animation driven by the `IsWalking` parameter.
+  - **Player combat** (`Assets/Scripts/Player/States/`, `Assets/Scripts/Player/Combat/`): a state pattern (`PlayerState` subclasses run by `PlayerStateMachine`, with `PlayerController` as the context). The states are Locomotion, Attack, Defend, Dodge and HitStun.
+    - **Buttons:** North (I) punches, West (J) kicks, East (L) is hold-to-guard and South (K) dodges.
+    - **Combos:** fast presses chain 3-hit combos (Light, Medium, then a Knockout that launches the target) along the routes in `PlayerCombatConfig`: PPP, PPK, PKK, KKK, KKP and KPP. A press that is too slow (`comboResetTime`) or leaves every route restarts the combo.
+    - **Defend:** cuts damage. A hit within `perfectDefendWindow` of pressing guard is a perfect defend: no damage, and it staggers the attacker.
+    - **Dodge:** avoids every attack.
+    - **Tuning:** all values live in `Assets/Data/Combat/`.
+  - **Damage system** (`Assets/Scripts/Combat/`): `AttackData` ScriptableObjects, `Hitbox` / `Hurtbox` (on the `Hurtbox` layer, with a lane-tolerance check on Z), `Health`, `IDamageable`, and `AnimationEventRelay`. The relay forwards the `HitboxOn` / `HitboxOff` / `ComboWindow` / `ActionEnd` clip events from the model to the character logic. Attack clips with these events are copies of the Kevin Iglesias clips in `Assets/Animation/Clips/Player/`.
+  - **Training dummy** (`Assets/Scripts/Enemies/TrainingDummy.cs`): a test target, disabled in Stage_01 by default. It flinches on light and medium hits, is launched and knocked down by knockout hits, and refills its health after getting up. Turn on `attackEnabled` and it punches periodically, for testing defend and dodge.
+  - **Shared state machine** (`Assets/Scripts/Core/States/`): `IState` and a generic `StateMachine<TState>`, used by both the player and the enemies.
+  - **Enemy framework** (`Assets/Scripts/Enemies/`):
+    - **`EnemyController`** is the abstract context for each enemy's state machine. The states derive from `EnemyState` and handle hurt, launch/down/get-up, death and daze.
+    - **Tuning** lives in `EnemyConfig` ScriptableObjects under `Assets/Data/Combat/Enemies/`. Prefabs are in `Assets/Prefabs/Enemies/`.
+    - **Friendly fire** is prevented by hurtbox layers: the player's hitbox only hits `EnemyHurtbox`, and enemy hitboxes and projectiles only hit `PlayerHurtbox`.
+  - **Melee enemy** (`Enemies/Melee/`): walks into the player's lane to attack range and shows an orange "!" warning, then throws a random combo: 3 punches or 2 kicks. A perfect defend leaves it **dazed** (stars circle its head) for `dazeDuration`.
+  - **Ranged enemy** (`Enemies/Ranged/`): keeps its distance in the player's lane and stays on screen. It then aims, frozen in place, with a red "!" and an aim line that turns from yellow to red, and throws a bottle (`Combat/Projectile.cs`) straight along the lane. Hitting it while it aims cancels the throw.
+  - **Boss** (`Assets/Prefabs/Enemies/Boss.prefab`, `BossConfig`): a bigger melee enemy, "BRUTUS". It has 240 HP and **super armor**, so light and medium hits don't interrupt its attacks. It shows a boss health bar (`UI/BossHealthBar.cs`) while alive. `EnemyConfig` holds `displayName`, `isBoss` and `superArmor`.
+  - **Level structure** (`Assets/Scripts/Level/`):
+    - **`LevelDirector`** runs an ordered list of **Encounters**, starting each one when the player reaches its trigger X. Encounters can't be skipped. Clearing the last one shows "STAGE CLEAR" and raises `LevelCompleted`.
+    - **`Encounter`** has a trigger, a bounds box, and an array of **`WaveDefinition`**s. While it runs, the player is fenced into the bounds (`PlayerController.SetHorizontalLimits`) and the camera is locked to them (`EncounterCameraLock`, which swaps the Cinemachine confiner's volume).
+    - **Waves:** each wave lists enemy groups (prefab × count), a spawn interval, a max-alive cap and an optional boss flag. A wave opens with a center-screen title (`UI/ScreenAnnouncer.cs`).
+    - **Finisher:** the last kill of every wave plays a slow-motion close-up (`KillCam`).
+    - **Stage_01** has 3 encounters; the last one ends in a boss wave.
+  - **Enemy spawner** (`Enemies/Spawning/EnemySpawner.cs`): spawns enemies just outside the camera view, on a random left or right side, in a random lane (the `Lane_Top` / `Lane_Center` / `Lane_Down` markers). It exposes `Spawn` / `SpawnRandom`, and a test mode keeps a set number of enemies alive.
 
 ## Tech stack
 

@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0a96adb13d5fccb428b93fcc1a3c96dc, type: 3}
+  m_Name: MeleeEnemyConfig
+  m_EditorClassIdentifier: Assembly-CSharp::Enemies.Melee.MeleeEnemyConfig
+  horizontalSpeed: 2.2
+  depthSpeed: 1.5
+  arriveDistance: 0.3
+  hurtSlideDuration: 0.15
+  gravity: 25
+  minimumLaunchHeight: 0.3
+  downDuration: 1.1
+  getUpDuration: 0.5
+  corpseDuration: 1.5
+  blinkDuration: 0.6
+  attackRange: 1.15
+  laneTolerance: 0.25
+  thinkPause: {x: 0.3, y: 0.9}
+  attackCooldown: 1.2
+  punchCombo:
+  - {fileID: 11400000, guid: e74f834365ad6cd429f7c3d276d3b80b, type: 2}
+  - {fileID: 11400000, guid: 066c5a4db51d3114caa8d132359e219e, type: 2}
+  - {fileID: 11400000, guid: f8d2201898ad2f549bfee9d5c61f9105, type: 2}
+  kickCombo:
+  - {fileID: 11400000, guid: 1d00203dbaf0dd747ac64c470ee92048, type: 2}
+  - {fileID: 11400000, guid: 137e883840381674ba63c54e9442de9c, type: 2}
+  punchComboChance: 0.5
+  attackSpeed: 0.9
+  hitPause: 0.12
+  telegraphDuration: 0.6
+  followUpAlertDuration: 0.3
+  dazeDuration: 2

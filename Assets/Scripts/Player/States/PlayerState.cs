@@ -1,0 +1,116 @@
+using Combat;
+using Core.States;
+using UnityEngine;
+
+namespace Player.States
+{
+    /// <summary>
+    /// Base class for the player's behavior states. The controller forwards input, animation events
+    /// and incoming hits to the active state, which decides what they do.
+    /// </summary>
+    public abstract class PlayerState : IState
+    {
+        protected PlayerState(PlayerController player)
+        {
+            Player = player;
+        }
+
+        protected PlayerController Player { get; }
+
+        protected PlayerStateMachine Machine => Player.StateMachine;
+
+        public virtual void Enter()
+        {
+        }
+
+        public virtual void Exit()
+        {
+        }
+
+        public virtual void Tick(float deltaTime)
+        {
+        }
+
+        // Input
+        public virtual void OnPunch()
+        {
+        }
+
+        public virtual void OnKick()
+        {
+        }
+
+        public virtual void OnDefendPressed()
+        {
+        }
+
+        public virtual void OnDefendReleased()
+        {
+        }
+
+        public virtual void OnDodge()
+        {
+        }
+
+        // Animation events (stateHash = animator state that fired the event)
+        public virtual void OnHitboxOn(int stateHash)
+        {
+        }
+
+        public virtual void OnHitboxOff(int stateHash)
+        {
+        }
+
+        public virtual void OnComboWindow(int stateHash)
+        {
+        }
+
+        public virtual void OnActionEnd(int stateHash)
+        {
+        }
+
+        /// <summary>Resolves an incoming hit. By default the player takes the full hit and is stunned.</summary>
+        public virtual HitResult HandleHit(in HitInfo hit)
+        {
+            return TakeFullHit(hit);
+        }
+
+        protected HitResult TakeFullHit(in HitInfo hit)
+        {
+            Player.Health.TakeDamage(hit.Damage);
+            Player.Combo.Reset();
+            Player.HitStun.Setup(hit);
+            Machine.ChangeState(Player.HitStun);
+            return HitResult.Hit;
+        }
+
+        protected void StartAttack(AttackType type)
+        {
+            AttackData attack = Player.Combo.Next(type, Time.time);
+            if (attack == null)
+            {
+                Debug.LogWarning($"No {type} attack assigned in the player combat config.", Player);
+                return;
+            }
+
+            Player.Attack.Setup(attack);
+            Machine.ChangeState(Player.Attack);
+        }
+
+        protected bool TryStartDodge()
+        {
+            if (!Player.Dodge.IsReady)
+            {
+                return false;
+            }
+
+            Machine.ChangeState(Player.Dodge);
+            return true;
+        }
+
+        protected void StartDefend()
+        {
+            Machine.ChangeState(Player.Defend);
+        }
+    }
+}
