@@ -15,7 +15,7 @@ GameObject:
   - component: {fileID: 2127634138606233251}
   - component: {fileID: 2324037745084171776}
   - component: {fileID: 4289092488254072905}
-  m_Layer: 0
+  m_Layer: 9
   m_Name: Boss
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -318,6 +318,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Combat.Hurtbox
   ownerRoot: {fileID: 0}
+  laneHalfDepth: 0
 --- !u!1 &4603220116835955311
 GameObject:
   m_ObjectHideFlags: 0

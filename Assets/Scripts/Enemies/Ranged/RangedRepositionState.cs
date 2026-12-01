@@ -36,7 +36,7 @@ namespace Enemies.Ranged
                 goalX = Mathf.Clamp(goalX, viewMinX + config.ScreenMargin, viewMaxX - config.ScreenMargin);
             }
 
-            Owner.MoveTowards(new Vector3(goalX, position.y, goalZ), deltaTime);
+            Owner.MoveTowards(new Vector3(goalX, Owner.GroundY, goalZ) + Owner.GetSeparationOffset(), deltaTime);
 
             float distanceX = Owner.DistanceToTargetX;
             float distanceZ = Mathf.Abs(target.position.z - position.z);

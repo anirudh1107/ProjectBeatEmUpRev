@@ -170,6 +170,7 @@ namespace Enemies.Melee
             float speed = attack.LungeDistance / LungeDuration;
             float step = Mathf.Min(lungeRemaining, speed * deltaTime);
             lungeRemaining -= step;
+            step = Owner.LimitStepTowardTarget(step);
             Owner.Move(new Vector3(Owner.FacingDirection * step, 0f, 0f));
         }
     }

@@ -24,8 +24,8 @@
   <Project Path="Unity.AI.Generators.Redux.csproj" />
   <Project Path="Unity.AppUI.Redux.csproj" />
   <Project Path="Unity.AI.MCP.Editor.csproj" />
-  <Project Path="Unity.InferenceEngine.Editor.Visualizer.csproj" />
   <Project Path="Assembly-CSharp.csproj" />
+  <Project Path="Unity.InferenceEngine.Editor.Visualizer.csproj" />
   <Project Path="Unity.VisualStudio.Editor.csproj" />
   <Project Path="Unity.InferenceEngine.csproj" />
   <Project Path="Unity.AI.Mesh.csproj" />

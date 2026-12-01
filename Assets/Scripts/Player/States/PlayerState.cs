@@ -79,6 +79,7 @@ namespace Player.States
         {
             Player.Health.TakeDamage(hit.Damage);
             Player.Combo.Reset();
+            Player.NotifyHitTaken(hit);
             Player.HitStun.Setup(hit);
             Machine.ChangeState(Player.HitStun);
             return HitResult.Hit;

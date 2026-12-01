@@ -69,6 +69,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Combat.Hurtbox
   ownerRoot: {fileID: 0}
+  laneHalfDepth: 0
 --- !u!1 &1996356832905056071
 GameObject:
   m_ObjectHideFlags: 0
@@ -315,7 +316,7 @@ GameObject:
   - component: {fileID: 2803664103424780148}
   - component: {fileID: 6195789100701011435}
   - component: {fileID: 2333697672887253140}
-  m_Layer: 0
+  m_Layer: 9
   m_Name: RangedEnemy
   m_TagString: Untagged
   m_Icon: {fileID: 0}

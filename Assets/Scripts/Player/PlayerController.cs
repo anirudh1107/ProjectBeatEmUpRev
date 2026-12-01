@@ -1,7 +1,9 @@
 using Combat;
+using Enemies;
 using Player.Combat;
 using Player.States;
 using UnityEngine;
+using UnityEngine.Events;
 
 namespace Player
 {
@@ -72,6 +74,9 @@ namespace Player
 
         public HitStunState HitStun { get; private set; }
 
+        /// <summary>Raised when the player takes a full hit (not a block, perfect defend or dodge).</summary>
+        public event UnityAction<HitInfo> HitTaken;
+
         private CharacterController characterController;
         private bool isWalking;
 
@@ -103,6 +108,7 @@ namespace Player
             }
 
             FacingDirection = Vector3.Dot(transform.forward, Vector3.right) >= 0f ? 1 : -1;
+            GroundY = transform.position.y;
 
             Combo = new ComboTracker(combatConfig);
             StateMachine = new PlayerStateMachine();
@@ -170,13 +176,25 @@ namespace Player
             return StateMachine.CurrentState.HandleHit(hit);
         }
 
+        /// <summary>Called by the states when a hit lands on the player in full.</summary>
+        public void NotifyHitTaken(in HitInfo hit)
+        {
+            HitTaken?.Invoke(hit);
+        }
+
         /// <summary>True while the player is fenced into an X range (e.g. during an encounter).</summary>
         public bool HasHorizontalLimits { get; private set; }
 
         public Vector2 HorizontalLimits { get; private set; }
 
+        /// <summary>Height of the floor the player stands on. Ground movement always pulls back to it.</summary>
+        public float GroundY { get; private set; }
+
+        /// <summary>Moves along the floor (X/Z). Any height is pulled back to <see cref="GroundY"/>.</summary>
         public void Move(Vector3 delta)
         {
+            delta.y = GroundY - transform.position.y;
+
             if (HasHorizontalLimits)
             {
                 float x = transform.position.x;
@@ -185,6 +203,34 @@ namespace Player
             }
 
             characterController.Move(delta);
+        }
+
+        /// <summary>
+        /// Shortens a forward step (along <see cref="FacingDirection"/>) so the player stops at arm's length from the
+        /// nearest standing enemy ahead in the lane: characters don't collide with each other.
+        /// </summary>
+        public float LimitStepTowardEnemies(float step)
+        {
+            Vector3 position = transform.position;
+            foreach (EnemyController enemy in EnemyController.Active)
+            {
+                if (enemy == null || enemy.Health.IsDead || enemy.StateMachine.CurrentState == enemy.LaunchedState)
+                {
+                    continue;
+                }
+
+                float minGap = BodyRadius + enemy.BodyRadius;
+                Vector3 offset = enemy.transform.position - position;
+                float ahead = offset.x * FacingDirection;
+                if (Mathf.Abs(offset.z) > minGap || ahead <= 0f)
+                {
+                    continue;
+                }
+
+                step = Mathf.Clamp(step, 0f, Mathf.Max(ahead - minGap, 0f));
+            }
+
+            return step;
         }
 
         /// <summary>Keeps the player between <paramref name="minX"/> and <paramref name="maxX"/> until cleared.</summary>

@@ -24,6 +24,9 @@ namespace Enemies.States
             Enemy.CancelActions();
             Enemy.SetHurtboxEnabled(false);
             Enemy.SetCollisionEnabled(false);
+
+            // Normally dropped on landing; this covers deaths that skip the launch.
+            Enemy.SpawnDeathDrop();
         }
 
         public override void Tick(float deltaTime)

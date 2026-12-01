@@ -173,6 +173,7 @@ namespace Player.States
             float speed = attack.LungeDistance / LungeDuration;
             float step = Mathf.Min(lungeRemaining, speed * deltaTime);
             lungeRemaining -= step;
+            step = Player.LimitStepTowardEnemies(step);
             Player.Move(new Vector3(Player.FacingDirection * step, 0f, 0f));
         }
 

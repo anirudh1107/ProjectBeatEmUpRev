@@ -16,6 +16,9 @@ namespace Combat
         Dodged,
 
         /// <summary>The target can't be hit right now (e.g. knocked down).</summary>
-        Ignored
+        Ignored,
+
+        /// <summary>The hit damaged an object that isn't a character. It doesn't count for score or combos.</summary>
+        PropHit
     }
 }

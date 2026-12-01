@@ -12,14 +12,35 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0a96adb13d5fccb428b93fcc1a3c96dc, type: 3}
   m_Name: MeleeEnemyConfig
   m_EditorClassIdentifier: Assembly-CSharp::Enemies.Melee.MeleeEnemyConfig
+  displayName: Thug
+  isBoss: 0
+  superArmor: 0
+  scoreValue: 100
+  drops:
+    entries:
+    - prefab: {fileID: 8548718289879580592, guid: 16d881f5362963d4f8cf82c7a5dcd58e, type: 3}
+      weight: 50
+    - prefab: {fileID: 625240188018359630, guid: 2afad8419af4aed4e88f3003c76b9bdd, type: 3}
+      weight: 50
+    dropChance: 1
   horizontalSpeed: 2.2
   depthSpeed: 1.5
   arriveDistance: 0.3
+  separationRadius: 1.1
+  separationStrength: 1
   hurtSlideDuration: 0.15
   gravity: 25
   minimumLaunchHeight: 0.3
   downDuration: 1.1
   getUpDuration: 0.5
+  impactLayers:
+    serializedVersion: 2
+    m_Bits: 256
+  bounceRestitution: 0.75
+  minBounceSpeed: 3
+  bounceLiftHeight: 0.6
+  maxBounces: 3
+  screenEdgeBounceDamage: 4
   corpseDuration: 1.5
   blinkDuration: 0.6
   attackRange: 1.15

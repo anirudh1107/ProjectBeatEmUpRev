@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Combat;
 using Core.States;
 using Enemies.Feedback;
@@ -25,6 +26,19 @@ namespace Enemies
 
         private const float LocomotionDamping = 0.08f;
         private const string PlayerTag = "Player";
+
+        /// <summary>Height above <see cref="GroundY"/> still counted as standing on the floor (controller skin).</summary>
+        public const float FloorTolerance = 0.15f;
+
+        private const float DepthSpacingWeight = 2f;
+        private const float IdleSpacingFactor = 0.5f;
+        private const float CrowdedOffset = 0.2f;
+        private const float DefaultTargetRadius = 0.3f;
+
+        private static readonly List<EnemyController> active = new List<EnemyController>();
+
+        /// <summary>Every enemy currently enabled in the scene.</summary>
+        public static IReadOnlyList<EnemyController> Active => active;
 
         [Header("References")]
         [Tooltip("Animator of the model. Found in children if left empty.")]
@@ -137,6 +151,7 @@ namespace Enemies
 
         protected virtual void OnEnable()
         {
+            active.Add(this);
             Hitbox.TargetHit += OnTargetHit;
 
             if (animationEventRelay != null)
@@ -151,6 +166,7 @@ namespace Enemies
 
         protected virtual void OnDisable()
         {
+            active.Remove(this);
             Hitbox.TargetHit -= OnTargetHit;
 
             if (animationEventRelay != null)
@@ -228,7 +244,18 @@ namespace Enemies
             }
         }
 
+        /// <summary>
+        /// Moves along the floor. Any height is pulled back to <see cref="GroundY"/>: only airborne states change Y
+        /// (through <see cref="MoveAirborne"/>).
+        /// </summary>
         public void Move(Vector3 delta)
+        {
+            delta.y = GroundY - transform.position.y;
+            MoveAirborne(delta);
+        }
+
+        /// <summary>Moves freely, including in Y. For airborne states (launches) only.</summary>
+        public void MoveAirborne(Vector3 delta)
         {
             if (characterController.enabled)
             {
@@ -236,8 +263,136 @@ namespace Enemies
             }
         }
 
+        /// <summary>True when the body is at floor height (within the controller's skin).</summary>
+        public bool IsOnFloor => transform.position.y <= GroundY + FloorTolerance;
+
+        /// <summary>Puts the body straight back on the floor, ignoring obstacles. Last resort for a stuck body.</summary>
+        public void SnapToFloor()
+        {
+            bool wasEnabled = characterController.enabled;
+            characterController.enabled = false;
+            Vector3 position = transform.position;
+            position.y = GroundY;
+            transform.position = position;
+            characterController.enabled = wasEnabled;
+        }
+
+        /// <summary>
+        /// Push away from nearby enemies, as a velocity (units per second). Characters don't collide with each
+        /// other, so this keeps enemies from stacking on one spot. Differences in depth (Z) count double, so enemies
+        /// in other lanes push less and mostly spread out along the lane.
+        /// </summary>
+        public Vector3 GetSeparationVelocity()
+        {
+            float radius = Config.SeparationRadius;
+            if (radius <= 0f || !IsSpacingObstacle)
+            {
+                return Vector3.zero;
+            }
+
+            Vector3 push = Vector3.zero;
+            Vector3 position = transform.position;
+            int myIndex = active.IndexOf(this);
+
+            for (int i = 0; i < active.Count; i++)
+            {
+                EnemyController other = active[i];
+                if (other == this || other == null || !other.IsSpacingObstacle)
+                {
+                    continue;
+                }
+
+                float dx = position.x - other.transform.position.x;
+                float dz = position.z - other.transform.position.z;
+                float distance = Mathf.Sqrt(dx * dx + dz * DepthSpacingWeight * dz * DepthSpacingWeight);
+                if (distance >= radius)
+                {
+                    continue;
+                }
+
+                Vector3 away = new Vector3(dx, 0f, dz * 0.5f);
+                if (away.sqrMagnitude < 0.0001f)
+                {
+                    // Exactly on top of each other: split along X by list order.
+                    away = new Vector3(myIndex < i ? -1f : 1f, 0f, 0f);
+                }
+
+                push += away.normalized * (1f - distance / radius);
+            }
+
+            float speed = Config.HorizontalSpeed * Config.SeparationStrength;
+            return Vector3.ClampMagnitude(push * speed, speed);
+        }
+
+        /// <summary>
+        /// How far to shift a movement goal away from nearby enemies (up to <see cref="EnemyConfig.SeparationRadius"/>).
+        /// Shifting the goal, not just pushing, lets the walk and the spacing agree on where to stop.
+        /// </summary>
+        public Vector3 GetSeparationOffset()
+        {
+            float speed = Config.HorizontalSpeed * Config.SeparationStrength;
+            return speed > 0f ? GetSeparationVelocity() / speed * Config.SeparationRadius : Vector3.zero;
+        }
+
+        /// <summary>True while another enemy is close enough that this one should make room first.</summary>
+        public bool IsCrowded => GetSeparationOffset().sqrMagnitude > CrowdedOffset * CrowdedOffset;
+
+        /// <summary>
+        /// Shortens a forward step (along <see cref="FacingDirection"/>) so the body stops at arm's length from the
+        /// target in its lane, instead of walking into it: characters don't collide with each other.
+        /// </summary>
+        public float LimitStepTowardTarget(float step)
+        {
+            if (Target == null)
+            {
+                return step;
+            }
+
+            float targetRadius = Target.TryGetComponent(out CharacterController targetBody)
+                ? targetBody.radius * Mathf.Abs(Target.lossyScale.x)
+                : DefaultTargetRadius;
+            float minGap = BodyRadius + targetRadius;
+            Vector3 offset = Target.position - transform.position;
+            float ahead = offset.x * FacingDirection;
+            if (Mathf.Abs(offset.z) > minGap || ahead <= 0f)
+            {
+                return step;
+            }
+
+            return Mathf.Clamp(step, 0f, Mathf.Max(ahead - minGap, 0f));
+        }
+
+        /// <summary>Drifts away from crowding enemies while standing still.</summary>
+        public void ApplySpacing(float deltaTime)
+        {
+            Vector3 drift = GetSeparationVelocity() * IdleSpacingFactor;
+            if (drift.sqrMagnitude > 0.0001f)
+            {
+                Move(drift * deltaTime);
+            }
+        }
+
+        /// <summary>Alive, enabled and on the floor: counts for other enemies' spacing.</summary>
+        private bool IsSpacingObstacle =>
+            isActiveAndEnabled && characterController.enabled && !Health.IsDead
+            && StateMachine.CurrentState != LaunchedState;
+
         /// <summary>True when the character controller touched the floor during its last move.</summary>
         public bool IsGrounded => characterController.enabled && characterController.isGrounded;
+
+        /// <summary>Radius of the body (the character controller's radius, in world units).</summary>
+        public float BodyRadius => characterController.radius * Mathf.Abs(transform.lossyScale.x);
+
+        /// <summary>The body's capsule in world space: the centers of its two end spheres and its radius.</summary>
+        public void GetBodyCapsule(out Vector3 bottom, out Vector3 top, out float radius)
+        {
+            float scale = Mathf.Abs(transform.lossyScale.y);
+            radius = BodyRadius;
+            Vector3 center = transform.position + characterController.center * scale;
+            float halfSpine = Mathf.Max(characterController.height * scale * 0.5f - radius, 0f);
+            bottom = center - Vector3.up * halfSpine;
+            top = center + Vector3.up * halfSpine;
+        }
 
         public void FaceTowards(float targetX)
         {
@@ -294,7 +449,8 @@ namespace Enemies
 
             float vx = arrivedX ? 0f : Mathf.Clamp(delta.x / arrive, -1f, 1f) * Config.HorizontalSpeed;
             float vz = arrivedZ ? 0f : Mathf.Clamp(delta.z / arrive, -1f, 1f) * Config.DepthSpeed;
-            Vector3 velocity = new Vector3(vx, 0f, vz);
+            Vector3 velocity = new Vector3(vx, 0f, vz) + GetSeparationVelocity();
+            velocity = Vector3.ClampMagnitude(velocity, Mathf.Max(Config.HorizontalSpeed, Config.DepthSpeed));
 
             Move(velocity * deltaTime);
             FaceTarget();
@@ -381,6 +537,26 @@ namespace Enemies
                     meshRenderer.enabled = visible;
                 }
             }
+        }
+
+        /// <summary>True once this enemy's death drop has been spawned.</summary>
+        public bool HasDropped { get; private set; }
+
+        /// <summary>
+        /// Spawns this enemy's death drop (from <see cref="EnemyConfig.Drops"/>) on the floor under the body, hopping
+        /// away from the target. Only the first call drops anything.
+        /// </summary>
+        public void SpawnDeathDrop()
+        {
+            if (HasDropped)
+            {
+                return;
+            }
+
+            HasDropped = true;
+            Vector3 position = transform.position;
+            int direction = Target != null && Target.position.x > position.x ? -1 : 1;
+            Config.Drops.Spawn(new Vector3(position.x, GroundY, position.z), direction);
         }
 
         /// <summary>Removes the enemy from the scene.</summary>

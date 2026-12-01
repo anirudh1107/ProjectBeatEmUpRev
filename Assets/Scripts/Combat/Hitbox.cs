@@ -86,7 +86,7 @@ namespace Combat
                     continue;
                 }
 
-                if (Mathf.Abs(hurtbox.LanePosition - transform.position.z) > laneTolerance)
+                if (Mathf.Abs(hurtbox.LanePosition - transform.position.z) > laneTolerance + hurtbox.LaneHalfDepth)
                 {
                     continue;
                 }

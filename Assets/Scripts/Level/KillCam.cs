@@ -1,3 +1,4 @@
+using Core;
 using Unity.Cinemachine;
 using UnityEngine;
 using UnityEngine.Events;
@@ -18,6 +19,9 @@ namespace Level
 
         [Tooltip("Brain whose blend and time settings are changed during the finisher. Found on the main camera if empty.")]
         [SerializeField] private CinemachineBrain brain;
+
+        [Tooltip("Screen edges frozen at the gameplay view while the close-up plays. Uses ScreenBounds.Current if empty.")]
+        [SerializeField] private ScreenBounds screenBounds;
 
         [SerializeField, Range(0.01f, 1f)] private float slowTimeScale = 0.2f;
 
@@ -57,6 +61,14 @@ namespace Level
             }
         }
 
+        private void Start()
+        {
+            if (screenBounds == null)
+            {
+                screenBounds = ScreenBounds.Current;
+            }
+        }
+
         private void OnDisable()
         {
             if (IsPlaying)
@@ -80,6 +92,11 @@ namespace Level
             onFinished = finished;
             timer = duration;
             IsPlaying = true;
+
+            if (screenBounds != null)
+            {
+                screenBounds.Freeze();
+            }
 
             OverrideBrain();
             UpdateFocus();
@@ -134,6 +151,11 @@ namespace Level
             IsPlaying = false;
             Time.timeScale = 1f;
             Time.fixedDeltaTime = defaultFixedDeltaTime;
+
+            if (screenBounds != null)
+            {
+                screenBounds.Unfreeze();
+            }
 
             if (killCamera != null)
             {
