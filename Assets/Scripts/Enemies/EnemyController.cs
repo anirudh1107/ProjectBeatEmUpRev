@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Combat;
+using Core;
 using Core.States;
 using Enemies.Feedback;
 using Enemies.States;
@@ -14,7 +15,7 @@ namespace Enemies
     /// Subclasses add their own states and pick the state to return to after a hit.
     /// </summary>
     [RequireComponent(typeof(CharacterController), typeof(Health), typeof(Hitbox))]
-    public abstract class EnemyController : MonoBehaviour, IDamageable
+    public abstract class EnemyController : MonoBehaviour, IDamageable, IScriptedCharacter
     {
         private static readonly int MoveForwardHash = Animator.StringToHash("MoveForward");
         private static readonly int MoveSideHash = Animator.StringToHash("MoveSide");
@@ -88,11 +89,15 @@ namespace Enemies
 
         public EnemyDazedState DazedState { get; private set; }
 
+        /// <summary>Driven by a cutscene: no AI, hits are ignored.</summary>
+        public EnemyScriptedState ScriptedState { get; private set; }
+
         /// <summary>The state the enemy goes back to after hit reactions.</summary>
         public abstract EnemyState DefaultState { get; }
 
         private CharacterController characterController;
         private Renderer[] renderers;
+        private ShieldBubble shieldBubble;
 
         protected virtual void Awake()
         {
@@ -132,6 +137,7 @@ namespace Enemies
             LaunchedState = new EnemyLaunchedState(this);
             DeadState = new EnemyDeadState(this);
             DazedState = new EnemyDazedState(this);
+            ScriptedState = new EnemyScriptedState(this);
             CreateStates();
         }
 
@@ -146,7 +152,11 @@ namespace Enemies
                 }
             }
 
-            StateMachine.Initialize(DefaultState);
+            // A cutscene may already have taken control of a freshly spawned enemy.
+            if (StateMachine.CurrentState == null)
+            {
+                StateMachine.Initialize(DefaultState);
+            }
         }
 
         protected virtual void OnEnable()
@@ -201,7 +211,69 @@ namespace Enemies
                 return HitResult.Ignored;
             }
 
+            // A shield stops every hit (combos, knockouts, specials) until its caster removes it.
+            if (IsShielded && !Health.IsDead)
+            {
+                if (shieldBubble != null)
+                {
+                    shieldBubble.Flash(hit.Attacker.position);
+                }
+
+                return HitResult.Shielded;
+            }
+
             return StateMachine.CurrentState.HandleHit(hit);
+        }
+
+        /// <summary>The enemy that is shielding this one (e.g. a mage), or null.</summary>
+        public EnemyController ShieldSource { get; private set; }
+
+        /// <summary>True while a shield makes this enemy immune to hits.</summary>
+        public bool IsShielded => ShieldSource != null;
+
+        /// <summary>Raised when a shield is put on or taken off this enemy.</summary>
+        public event UnityAction<EnemyController> ShieldChanged;
+
+        /// <summary>Protects this enemy from all hits until <paramref name="source"/> clears it.</summary>
+        public void SetShield(EnemyController source, ShieldBubble bubblePrefab)
+        {
+            if (source == null || Health.IsDead)
+            {
+                return;
+            }
+
+            ClearShieldVisual();
+            ShieldSource = source;
+
+            if (bubblePrefab != null)
+            {
+                shieldBubble = Instantiate(bubblePrefab, transform);
+                shieldBubble.FitTo(BodyHeight);
+            }
+
+            ShieldChanged?.Invoke(this);
+        }
+
+        /// <summary>Removes the shield, but only if <paramref name="source"/> is the one that cast it.</summary>
+        public void ClearShield(EnemyController source)
+        {
+            if (ShieldSource == null || ShieldSource != source)
+            {
+                return;
+            }
+
+            ShieldSource = null;
+            ClearShieldVisual();
+            ShieldChanged?.Invoke(this);
+        }
+
+        private void ClearShieldVisual()
+        {
+            if (shieldBubble != null)
+            {
+                Destroy(shieldBubble.gameObject);
+                shieldBubble = null;
+            }
         }
 
         /// <summary>Takes damage and reacts: a flinch, or a launch for knockout and fatal hits.</summary>
@@ -372,6 +444,9 @@ namespace Enemies
             }
         }
 
+        /// <summary>True while knocked into the air (launched or bouncing).</summary>
+        public bool IsLaunched => StateMachine.CurrentState == LaunchedState;
+
         /// <summary>Alive, enabled and on the floor: counts for other enemies' spacing.</summary>
         private bool IsSpacingObstacle =>
             isActiveAndEnabled && characterController.enabled && !Health.IsDead
@@ -379,6 +454,9 @@ namespace Enemies
 
         /// <summary>True when the character controller touched the floor during its last move.</summary>
         public bool IsGrounded => characterController.enabled && characterController.isGrounded;
+
+        /// <summary>Height of the body (the character controller's height, in world units).</summary>
+        public float BodyHeight => characterController.height * Mathf.Abs(transform.lossyScale.y);
 
         /// <summary>Radius of the body (the character controller's radius, in world units).</summary>
         public float BodyRadius => characterController.radius * Mathf.Abs(transform.lossyScale.x);
@@ -512,6 +590,72 @@ namespace Enemies
 
                 float side = transform.position.x - Target.position.x;
                 return side >= 0f ? 1 : -1;
+            }
+        }
+
+        public Transform Body => transform;
+
+        public bool IsScripted => StateMachine.CurrentState == ScriptedState;
+
+        public bool IsScriptedMoving => IsScripted && ScriptedState.IsMoving;
+
+        public bool IsScriptedAnimationPlaying => IsScripted && ScriptedState.IsPlayingAnimation;
+
+        public void BeginScripted()
+        {
+            if (StateMachine.CurrentState == null)
+            {
+                StateMachine.Initialize(ScriptedState);
+            }
+            else if (!IsScripted)
+            {
+                StateMachine.ChangeState(ScriptedState);
+            }
+        }
+
+        public void EndScripted()
+        {
+            if (IsScripted)
+            {
+                StateMachine.ChangeState(DefaultState);
+            }
+        }
+
+        public void ScriptedWalkTo(Vector3 point, float speedScale)
+        {
+            if (IsScripted)
+            {
+                ScriptedState.WalkTo(point, speedScale);
+            }
+        }
+
+        public void ScriptedStop()
+        {
+            if (IsScripted)
+            {
+                ScriptedState.Stop();
+            }
+        }
+
+        public void ScriptedTeleport(Vector3 position)
+        {
+            position.y = GroundY;
+            bool wasEnabled = characterController.enabled;
+            characterController.enabled = false;
+            transform.position = position;
+            characterController.enabled = wasEnabled;
+        }
+
+        public void ScriptedFace(int direction)
+        {
+            SetFacing(direction);
+        }
+
+        public void ScriptedPlay(int stateHash, float fadeDuration)
+        {
+            if (IsScripted)
+            {
+                ScriptedState.PlayOnce(stateHash, fadeDuration);
             }
         }
 

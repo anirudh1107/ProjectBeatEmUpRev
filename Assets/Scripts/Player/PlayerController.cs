@@ -1,4 +1,5 @@
 using Combat;
+using Core;
 using Enemies;
 using Player.Combat;
 using Player.States;
@@ -10,11 +11,11 @@ namespace Player
     /// <summary>
     /// The player's state machine context. Owns the components and tunables the states share,
     /// and forwards input, animation events and incoming hits to the active <see cref="PlayerState"/>.
-    /// Buttons: North = Punch, West = Kick, East = Defend (hold), South = Dodge.
+    /// Buttons: North = Punch, West = Kick, East = Defend (hold), South = Dodge, Special = special attack.
     /// </summary>
     [RequireComponent(typeof(CharacterController), typeof(PlayerInputBehavior), typeof(Health))]
     [RequireComponent(typeof(Hitbox))]
-    public class PlayerController : MonoBehaviour, IDamageable
+    public class PlayerController : MonoBehaviour, IDamageable, IScriptedCharacter
     {
         private static readonly Quaternion FacingRightRotation = Quaternion.Euler(0f, 90f, 0f);
         private static readonly Quaternion FacingLeftRotation = Quaternion.Euler(0f, -90f, 0f);
@@ -58,6 +59,9 @@ namespace Player
 
         public Health Health { get; private set; }
 
+        /// <summary>Meter that pays for special attacks. Null if the player has none.</summary>
+        public SpecialMeter SpecialMeter { get; private set; }
+
         public Hitbox Hitbox { get; private set; }
 
         public ComboTracker Combo { get; private set; }
@@ -74,8 +78,16 @@ namespace Player
 
         public HitStunState HitStun { get; private set; }
 
+        public SpecialAttackState Special { get; private set; }
+
+        /// <summary>Driven by a cutscene: input and hits are ignored.</summary>
+        public ScriptedState Scripted { get; private set; }
+
         /// <summary>Raised when the player takes a full hit (not a block, perfect defend or dodge).</summary>
         public event UnityAction<HitInfo> HitTaken;
+
+        /// <summary>Raised when the special button is pressed without enough special meter.</summary>
+        public event UnityAction SpecialDenied;
 
         private CharacterController characterController;
         private bool isWalking;
@@ -85,6 +97,7 @@ namespace Player
             characterController = GetComponent<CharacterController>();
             InputBehavior = GetComponent<PlayerInputBehavior>();
             Health = GetComponent<Health>();
+            SpecialMeter = GetComponent<SpecialMeter>();
             Hitbox = GetComponent<Hitbox>();
 
             if (animator == null)
@@ -117,6 +130,8 @@ namespace Player
             Defend = new DefendState(this);
             Dodge = new DodgeState(this);
             HitStun = new HitStunState(this);
+            Special = new SpecialAttackState(this);
+            Scripted = new ScriptedState(this);
             StateMachine.Initialize(Locomotion);
         }
 
@@ -128,6 +143,7 @@ namespace Player
             InputBehavior.ActionEastPressed += OnDefendPressed;
             InputBehavior.ActionEastReleased += OnDefendReleased;
             InputBehavior.ActionSouthPressed += OnDodgePressed;
+            InputBehavior.SpecialPressed += OnSpecialPressed;
 
             if (animationEventRelay != null)
             {
@@ -148,6 +164,7 @@ namespace Player
             InputBehavior.ActionEastPressed -= OnDefendPressed;
             InputBehavior.ActionEastReleased -= OnDefendReleased;
             InputBehavior.ActionSouthPressed -= OnDodgePressed;
+            InputBehavior.SpecialPressed -= OnSpecialPressed;
 
             if (animationEventRelay != null)
             {
@@ -180,6 +197,12 @@ namespace Player
         public void NotifyHitTaken(in HitInfo hit)
         {
             HitTaken?.Invoke(hit);
+        }
+
+        /// <summary>Called by the states when a special is pressed without enough meter.</summary>
+        public void NotifySpecialDenied()
+        {
+            SpecialDenied?.Invoke();
         }
 
         /// <summary>True while the player is fenced into an X range (e.g. during an encounter).</summary>
@@ -310,6 +333,67 @@ namespace Player
             return info.shortNameHash == stateHash && info.normalizedTime >= 1f;
         }
 
+        public Transform Body => transform;
+
+        public bool IsScripted => StateMachine.CurrentState == Scripted;
+
+        public bool IsScriptedMoving => IsScripted && Scripted.IsMoving;
+
+        public bool IsScriptedAnimationPlaying => IsScripted && Scripted.IsPlayingAnimation;
+
+        public void BeginScripted()
+        {
+            if (!IsScripted)
+            {
+                StateMachine.ChangeState(Scripted);
+            }
+        }
+
+        public void EndScripted()
+        {
+            if (IsScripted)
+            {
+                StateMachine.ChangeState(Locomotion);
+            }
+        }
+
+        public void ScriptedWalkTo(Vector3 point, float speedScale)
+        {
+            if (IsScripted)
+            {
+                Scripted.WalkTo(point, speedScale);
+            }
+        }
+
+        public void ScriptedStop()
+        {
+            if (IsScripted)
+            {
+                Scripted.Stop();
+            }
+        }
+
+        public void ScriptedTeleport(Vector3 position)
+        {
+            position.y = GroundY;
+            characterController.enabled = false;
+            transform.position = position;
+            characterController.enabled = true;
+        }
+
+        public void ScriptedFace(int direction)
+        {
+            SetFacing(direction);
+        }
+
+        public void ScriptedPlay(int stateHash, float fadeDuration)
+        {
+            if (IsScripted)
+            {
+                Scripted.PlayOnce(stateHash, fadeDuration);
+            }
+        }
+
         private void OnMoveChanged(Vector2 input)
         {
             MoveDirection = new Vector2(SnapAxis(input.x), SnapAxis(input.y));
@@ -334,6 +418,8 @@ namespace Player
         private void OnDefendReleased() => StateMachine.CurrentState.OnDefendReleased();
 
         private void OnDodgePressed() => StateMachine.CurrentState.OnDodge();
+
+        private void OnSpecialPressed() => StateMachine.CurrentState.OnSpecial();
 
         private void OnHitboxOn(int stateHash) => StateMachine.CurrentState.OnHitboxOn(stateHash);
 

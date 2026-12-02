@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 18449ce92ef78fc4eab134b599d9469b, type: 3}
+  m_Name: AdvancedSpawnTable
+  m_EditorClassIdentifier: Assembly-CSharp::Level.AdvancedSpawnTable
+  entries:
+  - prefab: {fileID: 9036110130893357023, guid: 427f99ac119253f43b9a56b3bd110fc0, type: 3}
+    unlockLevel: 1
+    baseChance: 0.12
+    chancePerLevel: 0.06
+    maxChance: 0.4
+    maxAlive: 1
+    maxPerWave: 2
+  - prefab: {fileID: 6086858010992787467, guid: 2df7467cdd0a31545aa3af42f45827b8, type: 3}
+    unlockLevel: 2
+    baseChance: 0.1
+    chancePerLevel: 0.05
+    maxChance: 0.3
+    maxAlive: 1
+    maxPerWave: 1

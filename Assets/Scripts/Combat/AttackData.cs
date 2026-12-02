@@ -40,6 +40,9 @@ namespace Combat
         [SerializeField] private Vector3 hitboxOffset = new Vector3(0f, 1.3f, 0.7f);
         [SerializeField] private Vector3 hitboxSize = new Vector3(0.6f, 0.5f, 0.7f);
 
+        [Tooltip("Max Z (depth) difference for this attack to land. 0 uses the hitbox's own lane tolerance.")]
+        [SerializeField, Min(0f)] private float laneReach;
+
         public AttackType Type => type;
 
         public AttackStrength Strength => strength;
@@ -63,6 +66,9 @@ namespace Combat
         public Vector3 HitboxOffset => hitboxOffset;
 
         public Vector3 HitboxSize => hitboxSize;
+
+        /// <summary>Lane tolerance override for wide attacks; 0 means the hitbox's default.</summary>
+        public float LaneReach => laneReach;
 
         private void OnEnable()
         {

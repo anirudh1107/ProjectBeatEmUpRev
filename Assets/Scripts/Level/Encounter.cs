@@ -9,7 +9,7 @@ namespace Level
     /// inside its bounds and runs its waves in order. Each wave opens with a title; the last kill of each wave
     /// plays the slow-motion finisher. The encounter is cleared once every wave is defeated.
     /// </summary>
-    public class Encounter : MonoBehaviour
+    public class Encounter : LevelStep
     {
         private enum Phase
         {
@@ -19,12 +19,6 @@ namespace Level
             Finishing,
             Cleared
         }
-
-        [Tooltip("The encounter starts when the player reaches this X position.")]
-        [SerializeField] private Transform trigger;
-
-        [Tooltip("Area the player is kept inside while the encounter runs. Only its X extents are used.")]
-        [SerializeField] private BoxCollider bounds;
 
         [SerializeField] private WaveDefinition[] waves = new WaveDefinition[0];
 
@@ -36,7 +30,9 @@ namespace Level
         public event UnityAction<Encounter, int> WaveCleared;
         public event UnityAction<Encounter> Cleared;
 
-        public bool IsActive => phase != Phase.Waiting && phase != Phase.Cleared;
+        public override bool IsActive => phase != Phase.Waiting && phase != Phase.Cleared;
+
+        public override bool IsCompleted => phase == Phase.Cleared;
 
         public bool IsCleared => phase == Phase.Cleared;
 
@@ -45,38 +41,13 @@ namespace Level
 
         public int WaveCount => waves.Length;
 
-        public float TriggerX => trigger != null ? trigger.position.x : transform.position.x;
-
-        /// <summary>X range of the bounds (min, max).</summary>
-        public Vector2 BoundsX
-        {
-            get
-            {
-                if (bounds == null)
-                {
-                    return new Vector2(transform.position.x - 9f, transform.position.x + 9f);
-                }
-
-                Bounds world = bounds.bounds;
-                return new Vector2(world.min.x, world.max.x);
-            }
-        }
-
         private Phase phase = Phase.Waiting;
         private LevelServices services;
         private WaveRunner runner;
         private float timer;
 
-        private void Awake()
-        {
-            if (bounds != null)
-            {
-                bounds.isTrigger = true;
-            }
-        }
-
         /// <summary>Starts the encounter. Called by the <see cref="LevelDirector"/>.</summary>
-        public void Begin(LevelServices levelServices)
+        public override void Begin(LevelServices levelServices)
         {
             if (phase != Phase.Waiting)
             {
@@ -84,13 +55,7 @@ namespace Level
             }
 
             services = levelServices;
-            Vector2 range = BoundsX;
-            float margin = services.Player.BodyRadius;
-            services.Player.SetHorizontalLimits(range.x + margin, range.y - margin);
-            if (services.CameraLock != null)
-            {
-                services.CameraLock.Lock(range.x, range.y);
-            }
+            LockArea(services);
 
             Started?.Invoke(this);
             CurrentWaveIndex = -1;
@@ -139,7 +104,8 @@ namespace Level
             }
 
             WaveDefinition wave = waves[CurrentWaveIndex];
-            runner = new WaveRunner(wave, services.Spawner);
+            runner = new WaveRunner(wave, services.Spawner, services.AdvancedSpawns, services.DifficultyLevel);
+            services.AdvanceDifficulty();
             runner.EnemySpawned += OnEnemySpawned;
             runner.Completed += OnWaveCompleted;
 
@@ -179,28 +145,16 @@ namespace Level
         {
             phase = Phase.Cleared;
             runner = null;
-            services.Player.ClearHorizontalLimits();
-            if (services.CameraLock != null)
-            {
-                services.CameraLock.Unlock();
-            }
+            ReleaseArea(services);
 
             Cleared?.Invoke(this);
+            RaiseCompleted();
         }
 
         private void OnDrawGizmos()
         {
-            Vector2 range = BoundsX;
-            float z = bounds != null ? bounds.bounds.center.z : transform.position.z;
-            float depth = bounds != null ? bounds.bounds.size.z : 7f;
-
-            Gizmos.color = IsCleared ? new Color(0.3f, 1f, 0.4f, 0.5f) : new Color(1f, 0.3f, 0.2f, 0.6f);
-            Gizmos.DrawWireCube(new Vector3((range.x + range.y) * 0.5f, 1f, z), new Vector3(range.y - range.x, 2f, depth));
-
-            Gizmos.color = new Color(1f, 0.9f, 0.2f, 0.9f);
-            float triggerX = TriggerX;
-            Gizmos.DrawLine(new Vector3(triggerX, 0f, z - depth * 0.5f), new Vector3(triggerX, 0f, z + depth * 0.5f));
-            Gizmos.DrawLine(new Vector3(triggerX, 0f, z), new Vector3(triggerX, 2.5f, z));
+            Color boundsColor = IsCleared ? new Color(0.3f, 1f, 0.4f, 0.5f) : new Color(1f, 0.3f, 0.2f, 0.6f);
+            DrawAreaGizmos(boundsColor, new Color(1f, 0.9f, 0.2f, 0.9f));
         }
     }
 }

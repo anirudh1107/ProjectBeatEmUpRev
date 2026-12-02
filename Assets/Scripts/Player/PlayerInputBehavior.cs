@@ -7,7 +7,7 @@ namespace Player
     /// <summary>
     /// Reads the player's input from the Player action map and exposes it as events.
     /// Move gives a 2D vector; the four action buttons match the controller face buttons
-    /// (keyboard I / J / K / L = North / West / South / East).
+    /// (keyboard I / J / K / L = North / West / South / East). Special is R1 on the gamepad and E on the keyboard.
     /// </summary>
     [RequireComponent(typeof(PlayerInput))]
     public class PlayerInputBehavior : MonoBehaviour
@@ -17,6 +17,7 @@ namespace Player
         private const string ActionWestName = "ActionWest";
         private const string ActionSouthName = "ActionSouth";
         private const string ActionEastName = "ActionEast";
+        private const string SpecialActionName = "Special";
 
         public Vector2 MoveInput { get; private set; }
 
@@ -29,6 +30,7 @@ namespace Player
         public event UnityAction ActionSouthPressed;
         public event UnityAction ActionEastPressed;
         public event UnityAction ActionEastReleased;
+        public event UnityAction SpecialPressed;
 
         private PlayerInput playerInput;
         private InputAction moveAction;
@@ -36,6 +38,7 @@ namespace Player
         private InputAction actionWest;
         private InputAction actionSouth;
         private InputAction actionEast;
+        private InputAction specialAction;
 
         private void Awake()
         {
@@ -47,6 +50,7 @@ namespace Player
             actionWest = actions.FindAction(ActionWestName, true);
             actionSouth = actions.FindAction(ActionSouthName, true);
             actionEast = actions.FindAction(ActionEastName, true);
+            specialAction = actions.FindAction(SpecialActionName, true);
         }
 
         private void OnEnable()
@@ -58,6 +62,7 @@ namespace Player
             actionSouth.performed += OnActionSouth;
             actionEast.performed += OnActionEast;
             actionEast.canceled += OnActionEastCanceled;
+            specialAction.performed += OnSpecial;
         }
 
         private void OnDisable()
@@ -69,6 +74,7 @@ namespace Player
             actionSouth.performed -= OnActionSouth;
             actionEast.performed -= OnActionEast;
             actionEast.canceled -= OnActionEastCanceled;
+            specialAction.performed -= OnSpecial;
 
             SetMoveInput(Vector2.zero);
             IsActionEastHeld = false;
@@ -95,6 +101,8 @@ namespace Player
         private void OnActionWest(InputAction.CallbackContext context) => ActionWestPressed?.Invoke();
 
         private void OnActionSouth(InputAction.CallbackContext context) => ActionSouthPressed?.Invoke();
+
+        private void OnSpecial(InputAction.CallbackContext context) => SpecialPressed?.Invoke();
 
         private void OnActionEast(InputAction.CallbackContext context)
         {

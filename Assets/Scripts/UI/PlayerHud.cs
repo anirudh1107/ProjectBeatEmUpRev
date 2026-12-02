@@ -49,6 +49,9 @@ namespace UI
         [Tooltip("Flash on the special meter when it gains points.")]
         [SerializeField] private Color specialFlashColor = new Color(0.75f, 0.95f, 1f, 1f);
 
+        [Tooltip("Flash on the special meter when a special is pressed without enough meter.")]
+        [SerializeField] private Color specialDeniedColor = new Color(1f, 0.25f, 0.2f, 1f);
+
         [Header("Combo")]
         [SerializeField] private ComboCounterDisplay comboCounter;
 
@@ -95,6 +98,7 @@ namespace UI
             health.Damaged += OnDamaged;
             health.Healed += OnHealed;
             health.Died += OnDied;
+            player.SpecialDenied += OnSpecialDenied;
 
             if (score != null)
             {
@@ -123,6 +127,7 @@ namespace UI
             health.Damaged -= OnDamaged;
             health.Healed -= OnHealed;
             health.Died -= OnDied;
+            player.SpecialDenied -= OnSpecialDenied;
 
             if (score != null)
             {
@@ -251,6 +256,14 @@ namespace UI
             if (gained)
             {
                 specialBar.Flash(specialFlashColor);
+            }
+        }
+
+        private void OnSpecialDenied()
+        {
+            if (specialBar != null)
+            {
+                specialBar.Flash(specialDeniedColor);
             }
         }
 

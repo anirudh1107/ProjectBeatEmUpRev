@@ -9,6 +9,8 @@ namespace Level
     /// <summary>
     /// Runs one wave: spawns its enemies in random order, one per spawn interval, never letting more than
     /// MaxAlive be alive at once. An enemy counts as defeated the moment its health hits zero.
+    /// With an <see cref="AdvancedSpawnTable"/>, each regular spawn may be swapped for an advanced enemy, more often
+    /// at higher difficulty levels.
     /// </summary>
     public class WaveRunner
     {
@@ -16,13 +18,21 @@ namespace Level
         private readonly EnemySpawner spawner;
         private readonly List<EnemyController> queue = new List<EnemyController>();
         private readonly List<EnemyController> living = new List<EnemyController>();
+        private readonly AdvancedSpawnTable advancedTable;
+        private readonly int difficultyLevel;
+        private readonly Dictionary<EnemyController, int> spawnedByPrefab = new Dictionary<EnemyController, int>();
+        private readonly Dictionary<EnemyController, int> aliveByPrefab = new Dictionary<EnemyController, int>();
         private float spawnTimer;
         private bool completed;
 
-        public WaveRunner(WaveDefinition wave, EnemySpawner spawner)
+        /// <param name="advancedSpawns">Optional table of advanced enemies that may replace regular spawns.</param>
+        /// <param name="level">Difficulty level for the advanced table (0 = the level's first wave).</param>
+        public WaveRunner(WaveDefinition wave, EnemySpawner spawner, AdvancedSpawnTable advancedSpawns = null, int level = 0)
         {
             this.wave = wave;
             this.spawner = spawner;
+            advancedTable = advancedSpawns;
+            difficultyLevel = level;
 
             foreach (WaveEnemyGroup group in wave.Enemies)
             {
@@ -53,6 +63,9 @@ namespace Level
 
         public int AliveCount => living.Count;
 
+        /// <summary>Difficulty level this wave runs at.</summary>
+        public int DifficultyLevel => difficultyLevel;
+
         public bool IsCompleted => completed;
 
         public void Tick(float deltaTime)
@@ -81,14 +94,25 @@ namespace Level
             EnemyController prefab = queue[queue.Count - 1];
             queue.RemoveAt(queue.Count - 1);
 
+            if (advancedTable != null)
+            {
+                prefab = advancedTable.TryUpgrade(prefab, difficultyLevel, spawnedByPrefab, aliveByPrefab);
+            }
+
             EnemyController enemy = spawner.Spawn(prefab);
             if (enemy == null)
             {
                 return;
             }
 
+            Increment(spawnedByPrefab, prefab, 1);
+            Increment(aliveByPrefab, prefab, 1);
             living.Add(enemy);
-            enemy.Health.Died += () => OnEnemyDied(enemy);
+            enemy.Health.Died += () =>
+            {
+                Increment(aliveByPrefab, prefab, -1);
+                OnEnemyDied(enemy);
+            };
             EnemySpawned?.Invoke(enemy);
         }
 
@@ -114,6 +138,12 @@ namespace Level
 
             completed = true;
             Completed?.Invoke(lastEnemy);
+        }
+
+        private static void Increment(Dictionary<EnemyController, int> counts, EnemyController prefab, int amount)
+        {
+            counts.TryGetValue(prefab, out int count);
+            counts[prefab] = count + amount;
         }
 
         private static void Shuffle(List<EnemyController> list)

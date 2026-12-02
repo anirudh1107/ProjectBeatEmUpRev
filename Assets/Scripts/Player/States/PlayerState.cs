@@ -1,5 +1,6 @@
 using Combat;
 using Core.States;
+using Player.Combat;
 using UnityEngine;
 
 namespace Player.States
@@ -49,6 +50,10 @@ namespace Player.States
         }
 
         public virtual void OnDodge()
+        {
+        }
+
+        public virtual void OnSpecial()
         {
         }
 
@@ -106,6 +111,43 @@ namespace Player.States
             }
 
             Machine.ChangeState(Player.Dodge);
+            return true;
+        }
+
+        /// <summary>
+        /// Spends special meter and starts a special: the punch when left or right is held (turning to face it),
+        /// otherwise the area special. Returns false, and tells the HUD, when the meter is too low.
+        /// </summary>
+        protected bool TryStartSpecial()
+        {
+            PlayerCombatConfig config = Player.Config;
+            float direction = Player.MoveDirection.x;
+            AttackData special = direction != 0f ? config.SpecialPunch : config.SpecialArea;
+            if (special == null)
+            {
+                Debug.LogWarning("No special attack assigned in the player combat config.", Player);
+                return false;
+            }
+
+            if (Player.SpecialMeter == null || !Player.SpecialMeter.TrySpend(config.SpecialCost))
+            {
+                Player.NotifySpecialDenied();
+                return false;
+            }
+
+            ParticleSystem effect;
+            if (direction != 0f)
+            {
+                Player.SetFacing(direction > 0f ? 1 : -1);
+                effect = config.SpecialPunchEffectPrefab;
+            }
+            else
+            {
+                effect = config.SpecialAreaEffectPrefab;
+            }
+
+            Player.Special.Setup(special, effect);
+            Machine.ChangeState(Player.Special);
             return true;
         }
 

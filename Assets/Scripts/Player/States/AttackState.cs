@@ -20,7 +20,8 @@ namespace Player.States
             Punch,
             Kick,
             Defend,
-            Dodge
+            Dodge,
+            Special
         }
 
         private AttackData attack;
@@ -76,6 +77,8 @@ namespace Player.States
         public override void OnDefendPressed() => Buffer(BufferedAction.Defend);
 
         public override void OnDodge() => Buffer(BufferedAction.Dodge);
+
+        public override void OnSpecial() => Buffer(BufferedAction.Special);
 
         public override void OnHitboxOn(int stateHash)
         {
@@ -159,6 +162,10 @@ namespace Player.States
                 case BufferedAction.Dodge:
                     Player.Combo.MarkAttackEnded(Time.time);
                     TryStartDodge();
+                    break;
+                case BufferedAction.Special:
+                    Player.Combo.MarkAttackEnded(Time.time);
+                    TryStartSpecial();
                     break;
             }
         }

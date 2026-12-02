@@ -70,6 +70,7 @@ namespace Combat
 
             Vector3 center = transform.TransformPoint(CurrentAttack.HitboxOffset);
             Vector3 halfExtents = CurrentAttack.HitboxSize * 0.5f;
+            float lane = CurrentAttack.LaneReach > 0f ? CurrentAttack.LaneReach : laneTolerance;
             int count = Physics.OverlapBoxNonAlloc(center, halfExtents, overlaps, transform.rotation,
                 hurtboxLayers, QueryTriggerInteraction.Collide);
 
@@ -86,7 +87,7 @@ namespace Combat
                     continue;
                 }
 
-                if (Mathf.Abs(hurtbox.LanePosition - transform.position.z) > laneTolerance + hurtbox.LaneHalfDepth)
+                if (Mathf.Abs(hurtbox.LanePosition - transform.position.z) > lane + hurtbox.LaneHalfDepth)
                 {
                     continue;
                 }

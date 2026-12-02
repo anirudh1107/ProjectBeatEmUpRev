@@ -38,6 +38,11 @@ MonoBehaviour:
     second: 0
     third: 0
   comboResetTime: 0.35
+  specialArea: {fileID: 11400000, guid: b13b1fe41b5ed504e8098a648170a01a, type: 2}
+  specialPunch: {fileID: 11400000, guid: cab7264f5dfbb814ba07132c285b9b89, type: 2}
+  specialCost: 40
+  specialAreaEffectPrefab: {fileID: 1597446572250119721, guid: 34fa0e52ece66ce4599511a15e24e798, type: 3}
+  specialPunchEffectPrefab: {fileID: 1124251264493390873, guid: cade29661b663db4db962918b5e5eb05, type: 3}
   perfectDefendWindow: 0.25
   blockDamageMultiplier: 0.25
   blockPushback: 0.15

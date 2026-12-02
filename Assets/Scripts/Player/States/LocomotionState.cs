@@ -51,5 +51,7 @@ namespace Player.States
         public override void OnDefendPressed() => StartDefend();
 
         public override void OnDodge() => TryStartDodge();
+
+        public override void OnSpecial() => TryStartSpecial();
     }
 }

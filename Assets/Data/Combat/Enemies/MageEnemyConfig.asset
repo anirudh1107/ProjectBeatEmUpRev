@@ -1,0 +1,54 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 97db7b5f57da28c42a5969cff16368c0, type: 3}
+  m_Name: MageEnemyConfig
+  m_EditorClassIdentifier: Assembly-CSharp::Enemies.Mage.MageEnemyConfig
+  displayName: Hexer
+  isBoss: 0
+  superArmor: 0
+  scoreValue: 250
+  drops:
+    entries:
+    - prefab: {fileID: 8548718289879580592, guid: 16d881f5362963d4f8cf82c7a5dcd58e, type: 3}
+      weight: 30
+    - prefab: {fileID: 625240188018359630, guid: 2afad8419af4aed4e88f3003c76b9bdd, type: 3}
+      weight: 70
+    dropChance: 1
+  horizontalSpeed: 2.4
+  depthSpeed: 1.6
+  arriveDistance: 0.3
+  separationRadius: 1.1
+  separationStrength: 1
+  hurtSlideDuration: 0.15
+  gravity: 25
+  minimumLaunchHeight: 0.3
+  downDuration: 1.1
+  getUpDuration: 0.5
+  impactLayers:
+    serializedVersion: 2
+    m_Bits: 256
+  bounceRestitution: 0.75
+  minBounceSpeed: 3
+  bounceLiftHeight: 0.6
+  maxBounces: 3
+  screenEdgeBounceDamage: 4
+  corpseDuration: 1.5
+  blinkDuration: 0.6
+  fleeDistance: 3
+  wardOffset: 2.2
+  screenMargin: 1
+  floorDepthRange: {x: 0.5, y: 6}
+  castRange: 6
+  castDuration: 1.2
+  recastDelay: 1.5
+  shieldPrefab: {fileID: 5871565309035383462, guid: 0eb575d9ca5accc4fabb69a40bc431fc, type: 3}
+  castEffectPrefab: {fileID: 1518694782604456850, guid: 4b4700e976febbd479f2840717d624b7, type: 3}

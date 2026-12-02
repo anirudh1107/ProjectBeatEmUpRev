@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Player.Combat
 {
-    /// <summary>All tunable values for the player's combat: attacks, combo routes, defend and dodge.</summary>
+    /// <summary>All tunable values for the player's combat: attacks, combo routes, specials, defend and dodge.</summary>
     [CreateAssetMenu(fileName = "PlayerCombatConfig", menuName = "Combat/Player Combat Config")]
     public class PlayerCombatConfig : ScriptableObject
     {
@@ -31,6 +31,22 @@ namespace Player.Combat
 
         [Tooltip("Time after an attack ends during which the next press still continues the combo, in seconds.")]
         [SerializeField, Min(0f)] private float comboResetTime = 0.35f;
+
+        [Header("Special")]
+        [Tooltip("Special pressed with no left/right held: hits every enemy around the player.")]
+        [SerializeField] private AttackData specialArea;
+
+        [Tooltip("Special pressed while holding forward or back: one heavy punch that throws the enemy far.")]
+        [SerializeField] private AttackData specialPunch;
+
+        [Tooltip("Special meter points each special costs.")]
+        [SerializeField, Min(0f)] private float specialCost = 40f;
+
+        [Tooltip("Effect played at the player's feet when the area special hits.")]
+        [SerializeField] private ParticleSystem specialAreaEffectPrefab;
+
+        [Tooltip("Effect played at the fist when the punch special hits.")]
+        [SerializeField] private ParticleSystem specialPunchEffectPrefab;
 
         [Header("Defend")]
         [Tooltip("A hit landing within this time after pressing defend is a perfect defend, in seconds.")]
@@ -62,6 +78,16 @@ namespace Player.Combat
         public ComboRoute[] ComboRoutes => comboRoutes;
 
         public float ComboResetTime => comboResetTime;
+
+        public AttackData SpecialArea => specialArea;
+
+        public AttackData SpecialPunch => specialPunch;
+
+        public float SpecialCost => specialCost;
+
+        public ParticleSystem SpecialAreaEffectPrefab => specialAreaEffectPrefab;
+
+        public ParticleSystem SpecialPunchEffectPrefab => specialPunchEffectPrefab;
 
         public float PerfectDefendWindow => perfectDefendWindow;
 

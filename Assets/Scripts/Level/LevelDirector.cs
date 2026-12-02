@@ -3,19 +3,21 @@ using Player;
 using UI;
 using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.Serialization;
 
 namespace Level
 {
     /// <summary>
-    /// Runs the level: starts encounters in order as the player reaches their triggers, and wins the level
-    /// once every encounter is cleared. Encounters can't be skipped; only the next one can start.
+    /// Runs the level: starts its steps (encounters, cutscenes) in order as the player reaches their triggers, and
+    /// wins the level once every step is completed. Steps can't be skipped; only the next one can start.
     /// </summary>
     public class LevelDirector : MonoBehaviour
     {
         private const string PlayerTag = "Player";
 
-        [Tooltip("Encounters in the order they must be cleared.")]
-        [SerializeField] private Encounter[] encounters = new Encounter[0];
+        [Tooltip("Encounters and cutscenes in the order they must be completed.")]
+        [FormerlySerializedAs("encounters")]
+        [SerializeField] private LevelStep[] steps = new LevelStep[0];
 
         [Header("Systems")]
         [SerializeField] private PlayerController player;
@@ -25,21 +27,31 @@ namespace Level
         [SerializeField] private EncounterCameraLock cameraLock;
         [SerializeField] private BossHealthBar bossHealthBar;
 
+        [Header("Cutscenes")]
+        [SerializeField] private DialogueBox dialogueBox;
+        [SerializeField] private CutsceneLetterbox letterbox;
+
+        [Header("Difficulty")]
+        [Tooltip("Advanced enemies (tank, mage) that may replace regular spawns, more often in later waves.")]
+        [SerializeField] private AdvancedSpawnTable advancedSpawns;
+
         [Header("Messages")]
         [SerializeField] private string goMessage = "GO →";
         [SerializeField] private string levelClearMessage = "STAGE CLEAR";
         [SerializeField, Min(0f)] private float levelClearHoldTime = 4f;
 
-        /// <summary>Raised once when the last encounter is cleared.</summary>
+        /// <summary>Raised once when the last step is completed.</summary>
         public event UnityAction LevelCompleted;
 
         public bool IsLevelComplete { get; private set; }
 
-        /// <summary>Index of the next encounter to start (or the running one).</summary>
-        public int CurrentEncounterIndex { get; private set; }
+        /// <summary>Index of the next step to start (or the running one).</summary>
+        public int CurrentStepIndex { get; private set; }
 
-        public Encounter CurrentEncounter =>
-            CurrentEncounterIndex < encounters.Length ? encounters[CurrentEncounterIndex] : null;
+        /// <summary>Number of waves started so far in the level.</summary>
+        public int DifficultyLevel => services != null ? services.DifficultyLevel : 0;
+
+        public LevelStep CurrentStep => CurrentStepIndex < steps.Length ? steps[CurrentStepIndex] : null;
 
         private LevelServices services;
 
@@ -59,27 +71,28 @@ namespace Level
                 spawner.SetKeepAlive(false);
             }
 
-            services = new LevelServices(player, spawner, announcer, killCam, cameraLock, bossHealthBar);
+            services = new LevelServices(player, spawner, announcer, killCam, cameraLock, bossHealthBar, advancedSpawns,
+                dialogueBox, letterbox);
         }
 
         private void OnEnable()
         {
-            foreach (Encounter encounter in encounters)
+            foreach (LevelStep step in steps)
             {
-                if (encounter != null)
+                if (step != null)
                 {
-                    encounter.Cleared += OnEncounterCleared;
+                    step.Completed += OnStepCompleted;
                 }
             }
         }
 
         private void OnDisable()
         {
-            foreach (Encounter encounter in encounters)
+            foreach (LevelStep step in steps)
             {
-                if (encounter != null)
+                if (step != null)
                 {
-                    encounter.Cleared -= OnEncounterCleared;
+                    step.Completed -= OnStepCompleted;
                 }
             }
         }
@@ -91,8 +104,8 @@ namespace Level
                 return;
             }
 
-            Encounter next = CurrentEncounter;
-            if (next == null || next.IsActive || next.IsCleared)
+            LevelStep next = CurrentStep;
+            if (next == null || next.IsActive || next.IsCompleted)
             {
                 return;
             }
@@ -103,19 +116,26 @@ namespace Level
             }
         }
 
-        private void OnEncounterCleared(Encounter encounter)
+        private void OnStepCompleted(LevelStep step)
         {
-            if (encounter != CurrentEncounter)
+            if (step != CurrentStep)
             {
                 return;
             }
 
-            CurrentEncounterIndex++;
-            bool isLast = CurrentEncounterIndex >= encounters.Length;
+            CurrentStepIndex++;
+            bool isLast = CurrentStepIndex >= steps.Length;
 
             if (announcer != null)
             {
-                announcer.Show(isLast ? levelClearMessage : goMessage, isLast ? levelClearHoldTime : -1f);
+                if (isLast)
+                {
+                    announcer.Show(levelClearMessage, levelClearHoldTime);
+                }
+                else if (step.ShowsGoMessage)
+                {
+                    announcer.Show(goMessage);
+                }
             }
 
             if (isLast)
