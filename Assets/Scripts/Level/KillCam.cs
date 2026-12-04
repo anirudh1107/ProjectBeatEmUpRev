@@ -113,6 +113,11 @@ namespace Level
 
         private void LateUpdate()
         {
+            if (GamePause.IsPaused)
+            {
+                return;
+            }
+
             if (IsPlaying)
             {
                 UpdateFocus();

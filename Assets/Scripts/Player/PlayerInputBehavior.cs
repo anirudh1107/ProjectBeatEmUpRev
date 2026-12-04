@@ -1,3 +1,4 @@
+using Core;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.InputSystem;
@@ -7,7 +8,8 @@ namespace Player
     /// <summary>
     /// Reads the player's input from the Player action map and exposes it as events.
     /// Move gives a 2D vector; the four action buttons match the controller face buttons
-    /// (keyboard I / J / K / L = North / West / South / East). Special is R1 on the gamepad and E on the keyboard.
+    /// (keyboard I / J / K / L = North / West / South / East). Special is R1 on the gamepad and E on the keyboard,
+    /// Pause is Start / Esc. While the game is paused only Pause is reported; movement and guard read as released.
     /// </summary>
     [RequireComponent(typeof(PlayerInput))]
     public class PlayerInputBehavior : MonoBehaviour
@@ -18,6 +20,7 @@ namespace Player
         private const string ActionSouthName = "ActionSouth";
         private const string ActionEastName = "ActionEast";
         private const string SpecialActionName = "Special";
+        private const string PauseActionName = "Pause";
 
         public Vector2 MoveInput { get; private set; }
 
@@ -31,6 +34,7 @@ namespace Player
         public event UnityAction ActionEastPressed;
         public event UnityAction ActionEastReleased;
         public event UnityAction SpecialPressed;
+        public event UnityAction PausePressed;
 
         private PlayerInput playerInput;
         private InputAction moveAction;
@@ -39,11 +43,18 @@ namespace Player
         private InputAction actionSouth;
         private InputAction actionEast;
         private InputAction specialAction;
+        private InputAction pauseAction;
 
         private void Awake()
         {
             playerInput = GetComponent<PlayerInput>();
             InputActionAsset actions = playerInput.actions;
+
+            // PlayerInput may use its own copy of the actions, so the saved rebinds are applied here too.
+            if (actions != InputSystem.actions)
+            {
+                InputBindingStore.Apply(actions);
+            }
 
             moveAction = actions.FindAction(MoveActionName, true);
             actionNorth = actions.FindAction(ActionNorthName, true);
@@ -51,6 +62,7 @@ namespace Player
             actionSouth = actions.FindAction(ActionSouthName, true);
             actionEast = actions.FindAction(ActionEastName, true);
             specialAction = actions.FindAction(SpecialActionName, true);
+            pauseAction = actions.FindAction(PauseActionName, true);
         }
 
         private void OnEnable()
@@ -63,6 +75,8 @@ namespace Player
             actionEast.performed += OnActionEast;
             actionEast.canceled += OnActionEastCanceled;
             specialAction.performed += OnSpecial;
+            pauseAction.performed += OnPause;
+            GamePause.PauseChanged += OnPauseChanged;
         }
 
         private void OnDisable()
@@ -75,6 +89,8 @@ namespace Player
             actionEast.performed -= OnActionEast;
             actionEast.canceled -= OnActionEastCanceled;
             specialAction.performed -= OnSpecial;
+            pauseAction.performed -= OnPause;
+            GamePause.PauseChanged -= OnPauseChanged;
 
             SetMoveInput(Vector2.zero);
             IsActionEastHeld = false;
@@ -82,6 +98,11 @@ namespace Player
 
         private void OnMove(InputAction.CallbackContext context)
         {
+            if (GamePause.IsPaused)
+            {
+                return;
+            }
+
             SetMoveInput(context.ReadValue<Vector2>());
         }
 
@@ -96,24 +117,88 @@ namespace Player
             MoveChanged?.Invoke(MoveInput);
         }
 
-        private void OnActionNorth(InputAction.CallbackContext context) => ActionNorthPressed?.Invoke();
+        private void OnActionNorth(InputAction.CallbackContext context)
+        {
+            if (!GamePause.IsPaused)
+            {
+                ActionNorthPressed?.Invoke();
+            }
+        }
 
-        private void OnActionWest(InputAction.CallbackContext context) => ActionWestPressed?.Invoke();
+        private void OnActionWest(InputAction.CallbackContext context)
+        {
+            if (!GamePause.IsPaused)
+            {
+                ActionWestPressed?.Invoke();
+            }
+        }
 
-        private void OnActionSouth(InputAction.CallbackContext context) => ActionSouthPressed?.Invoke();
+        private void OnActionSouth(InputAction.CallbackContext context)
+        {
+            if (!GamePause.IsPaused)
+            {
+                ActionSouthPressed?.Invoke();
+            }
+        }
 
-        private void OnSpecial(InputAction.CallbackContext context) => SpecialPressed?.Invoke();
+        private void OnSpecial(InputAction.CallbackContext context)
+        {
+            if (!GamePause.IsPaused)
+            {
+                SpecialPressed?.Invoke();
+            }
+        }
+
+        private void OnPause(InputAction.CallbackContext context) => PausePressed?.Invoke();
 
         private void OnActionEast(InputAction.CallbackContext context)
         {
-            IsActionEastHeld = true;
-            ActionEastPressed?.Invoke();
+            if (!GamePause.IsPaused)
+            {
+                SetEastHeld(true);
+            }
         }
 
         private void OnActionEastCanceled(InputAction.CallbackContext context)
         {
-            IsActionEastHeld = false;
-            ActionEastReleased?.Invoke();
+            if (!GamePause.IsPaused)
+            {
+                SetEastHeld(false);
+            }
+        }
+
+        private void SetEastHeld(bool held)
+        {
+            if (IsActionEastHeld == held)
+            {
+                return;
+            }
+
+            IsActionEastHeld = held;
+            if (held)
+            {
+                ActionEastPressed?.Invoke();
+            }
+            else
+            {
+                ActionEastReleased?.Invoke();
+            }
+        }
+
+        /// <summary>
+        /// Releases held input on pause and picks movement back up on resume. Guard needs a fresh press after
+        /// resuming, since gamepad East is also the menu's back button.
+        /// </summary>
+        private void OnPauseChanged(bool paused)
+        {
+            if (paused)
+            {
+                SetMoveInput(Vector2.zero);
+                SetEastHeld(false);
+                return;
+            }
+
+            SetMoveInput(moveAction.ReadValue<Vector2>());
         }
     }
 }

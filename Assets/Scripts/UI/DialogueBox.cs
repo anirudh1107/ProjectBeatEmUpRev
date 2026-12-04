@@ -1,3 +1,4 @@
+using Core;
 using Dialogue;
 using Player;
 using TMPro;
@@ -256,6 +257,11 @@ namespace UI
 
         private void Update()
         {
+            if (GamePause.IsPaused)
+            {
+                return;
+            }
+
             float deltaTime = Time.unscaledDeltaTime;
 
             float targetOpen = IsPlaying ? 1f : 0f;

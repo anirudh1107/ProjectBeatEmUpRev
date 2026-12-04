@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Core;
 using TMPro;
 using UnityEngine;
 
@@ -87,7 +88,7 @@ namespace UI
 
         private void Update()
         {
-            if (!isPlaying)
+            if (!isPlaying || GamePause.IsPaused)
             {
                 return;
             }

@@ -9,7 +9,7 @@ ProjectBeatEmUpRev is a side-scrolling 2.5D beat 'em up (a belt-scroller). Chara
 - **Gameplay references:** *Double Dragon Gaiden: Rise of the Dragons* and *Dragon's Crown Pro*, for combat feel and structure only (not their assets, names or levels).
 - **Stage:** early. The first gameplay stage is `Assets/Scenes/Stage_01_NeonStreet.unity`.
 - **Features so far:**
-  - **Player input** (`Assets/Scripts/Player/PlayerInputBehavior.cs`): the Move action, 4 face-button actions (`ActionNorth/West/South/East` on I/J/K/L and the gamepad face buttons) and `Special` (E / R1), exposed as events.
+  - **Player input** (`Assets/Scripts/Player/PlayerInputBehavior.cs`): the Move action, 4 face-button actions (`ActionNorth/West/South/East` on I/J/K/L and the gamepad face buttons), `Special` (E / R1) and `Pause` (Esc / Start), exposed as events.
   - **Player movement** (`Assets/Scripts/Player/PlayerController.cs`): 8-way movement on the X/Z plane through a CharacterController, with separate horizontal and depth speeds, left/right facing, and the Idle/Walk animation driven by the `IsWalking` parameter.
   - **Player combat** (`Assets/Scripts/Player/States/`, `Assets/Scripts/Player/Combat/`): a state pattern (`PlayerState` subclasses run by `PlayerStateMachine`, with `PlayerController` as the context). The states are Locomotion, Attack, Defend, Dodge and HitStun.
     - **Buttons:** North (I) punches, West (J) kicks, East (L) is hold-to-guard and South (K) dodges.
@@ -68,6 +68,25 @@ ProjectBeatEmUpRev is a side-scrolling 2.5D beat 'em up (a belt-scroller). Chara
     - **Health** (`HealthCollectable`, the roast meat): restores 10 health through `Health.Heal`. It stays on the floor while health is full.
     - **Experience** (`ExperienceCollectable`, the blue orb): adds 20 to the special meter. It stays on the floor while the meter is full.
     - **Drops:** each `EnemyConfig` has a `DropTable` (weighted prefabs plus a drop chance). Every enemy currently drops one of the two at random, 50/50, where its body lands. Breakable props drop health through `BreakableProp.dropPrefab`.
+  - **Main menu and scene flow** (`Assets/Scenes/MainMenu.unity`, build index 0; `UI/Menus/MainMenu.cs`): New Game, Load, Settings and Exit.
+    - **New Game** loads Stage_01 through `UI/SceneTransition.cs`, a fade to black that survives the scene change. It also resumes a paused game and resets the time scale.
+    - **Load** is greyed out until a save system exists. **Exit** asks for confirmation, then quits.
+    - **Menu building blocks** (`UI/Menus/`), shared by every menu:
+      - `MenuPanel` fades a screen in and out and owns the keyboard/gamepad selection.
+      - `MenuButton` is the look of a menu item: the accent color, a slide and an accent bar. Hovering with the mouse selects the item.
+      - `ConfirmDialog` asks yes/no, with Cancel selected first.
+      - `MenuCancelListener` handles back (UI Cancel: Esc / gamepad B).
+      - Reusable prefabs are in `Assets/Prefabs/UI/`.
+    - **Navigation:** every scene with menus needs an `EventSystem` with `InputSystemUIInputModule` on the project-wide actions.
+  - **Settings** (`UI/Menus/SettingsMenu.cs`, `SettingsMenu.prefab`): tabs for Controls, Video, Audio and Gameplay. Only Controls has content so far.
+    - **Controls tab** (`ControlsSettingsTab`): rebinds the keyboard key and gamepad button of Move (WASD parts), Punch, Kick, Dodge, Guard and Special. The list is data-driven (`RebindEntry`, one `RebindRow` per entry).
+    - **Rebinding:** a key already used by another listed action is swapped onto it. Esc cancels, or listening stops on its own after a timeout.
+    - **Storage:** `Core/InputBindingStore.cs` saves rebinds as binding-override JSON in PlayerPrefs and applies them to the project-wide actions before the first scene loads.
+  - **Pause menu** (`UI/Menus/PauseMenu.cs`, `PauseMenu.prefab` in Stage_01): Pause (Esc / gamepad Start, the Player map's `Pause` action) opens Resume, Save, Load and Exit.
+    - **Behind the menu:** the frozen game shows blurred. One frame is captured with `ScreenCapture.CaptureScreenshotIntoRenderTexture` and blurred once by `UI/ScreenBlur.cs` with the `Hidden/UI/GaussianBlur` shader (`Assets/UI/Shaders/UIBlur.shader`, `Assets/UI/Blur.mat`).
+    - **Items:** Save and Load are greyed out. Exit returns to the main menu after a confirmation.
+    - **`Core/GamePause.cs`:** pauses time and audio and restores the previous time scale, so pausing during the kill cam resumes in slow motion. Systems on unscaled time check `GamePause.IsPaused`: KillCam, the encounter wave gap, DialogueBox and ScreenAnnouncer.
+    - **Input while paused:** `PlayerInputBehavior` only reports Pause; movement and guard read as released.
   - **Enemy spawner** (`Enemies/Spawning/EnemySpawner.cs`): spawns enemies just outside the camera view, on a random left or right side, in a random lane (the `Lane_Top` / `Lane_Center` / `Lane_Down` markers). It exposes `Spawn` / `SpawnRandom`, and a test mode keeps a set number of enemies alive.
 
 ## Tech stack
@@ -75,7 +94,7 @@ ProjectBeatEmUpRev is a side-scrolling 2.5D beat 'em up (a belt-scroller). Chara
 - **Unity editor:** `6000.6.10f1` (Unity 6), installed at `C:\Program Files\Unity\Hub\Editor\6000.6.10f1\Editor\Unity.exe`. Other installed versions don't match the project, so don't use them.
 - **Render pipeline:** URP 17.6, with two quality tiers (`Assets/Settings/PC_RPAsset` / `PC_Renderer` and `Mobile_RPAsset` / `Mobile_Renderer`).
 - **Input:** New Input System only (`activeInputHandler: 1`). Actions are defined in `Assets/InputSystem_Actions.inputactions`, which is registered as the project-wide actions asset. The `Player` map already has `Move`, `Look`, `Attack`, `Interact`, `Crouch`, `Jump`, `Sprint`, `Previous` and `Next`. Use these actions instead of the legacy `UnityEngine.Input` API.
-- **Scenes:** `Assets/Scenes/SampleScene.unity` is the only scene in the build list.
+- **Scenes:** the build list is `MainMenu` (index 0, the first scene loaded) then `Stage_01_NeonStreet`. `SampleScene` is still listed but disabled.
 - **Other packages:** uGUI, Unity AI Assistant and Inference Engine (editor tooling), and Rider and Visual Studio IDE integrations.
 - **Version control:** the project isn't a git repository yet.
 

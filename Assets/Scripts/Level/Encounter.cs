@@ -1,3 +1,4 @@
+using Core;
 using Enemies;
 using UnityEngine;
 using UnityEngine.Events;
@@ -79,7 +80,7 @@ namespace Level
                     break;
                 case Phase.Finishing:
                     // The gap starts once the finisher is over.
-                    if (services.KillCam != null && services.KillCam.IsPlaying)
+                    if (GamePause.IsPaused || (services.KillCam != null && services.KillCam.IsPlaying))
                     {
                         break;
                     }
