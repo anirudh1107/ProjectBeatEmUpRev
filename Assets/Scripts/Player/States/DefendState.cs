@@ -67,7 +67,14 @@ namespace Player.States
                 return HitResult.PerfectBlocked;
             }
 
+            Player.Defeated.Setup(hit);
             Player.Health.TakeDamage(hit.Damage * Player.Config.BlockDamageMultiplier);
+            if (Player.Health.IsDead)
+            {
+                // Blocked chip damage finished the player off: the defeated state has taken over.
+                return HitResult.Blocked;
+            }
+
             Player.PlayAnimation(PlayerAnimatorIds.DefendHitState, ReactionFadeDuration);
             pushbackRemaining = Player.Config.BlockPushback;
             pushbackDirection = hit.KnockbackDirection;

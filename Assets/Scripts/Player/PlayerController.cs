@@ -83,6 +83,11 @@ namespace Player
         /// <summary>Driven by a cutscene: input and hits are ignored.</summary>
         public ScriptedState Scripted { get; private set; }
 
+        /// <summary>Health reached zero: the player is down for good and ignores input and hits.</summary>
+        public DefeatedState Defeated { get; private set; }
+
+        public bool IsDefeated => StateMachine.CurrentState == Defeated;
+
         /// <summary>Raised when the player takes a full hit (not a block, perfect defend or dodge).</summary>
         public event UnityAction<HitInfo> HitTaken;
 
@@ -132,6 +137,7 @@ namespace Player
             HitStun = new HitStunState(this);
             Special = new SpecialAttackState(this);
             Scripted = new ScriptedState(this);
+            Defeated = new DefeatedState(this);
             StateMachine.Initialize(Locomotion);
         }
 
@@ -144,6 +150,8 @@ namespace Player
             InputBehavior.ActionEastReleased += OnDefendReleased;
             InputBehavior.ActionSouthPressed += OnDodgePressed;
             InputBehavior.SpecialPressed += OnSpecialPressed;
+            Health.Died += OnDied;
+            GameOver.Triggered += OnGameOver;
 
             if (animationEventRelay != null)
             {
@@ -165,6 +173,8 @@ namespace Player
             InputBehavior.ActionEastReleased -= OnDefendReleased;
             InputBehavior.ActionSouthPressed -= OnDodgePressed;
             InputBehavior.SpecialPressed -= OnSpecialPressed;
+            Health.Died -= OnDied;
+            GameOver.Triggered -= OnGameOver;
 
             if (animationEventRelay != null)
             {
@@ -191,6 +201,23 @@ namespace Player
             }
 
             return StateMachine.CurrentState.HandleHit(hit);
+        }
+
+        private void OnDied()
+        {
+            if (!IsDefeated)
+            {
+                StateMachine.ChangeState(Defeated);
+            }
+        }
+
+        /// <summary>The run ended for another reason (e.g. a timer): stand idle and stop taking input or hits.</summary>
+        private void OnGameOver(string reason)
+        {
+            if (!Health.IsDead)
+            {
+                BeginScripted();
+            }
         }
 
         /// <summary>Called by the states when a hit lands on the player in full.</summary>
@@ -343,7 +370,7 @@ namespace Player
 
         public void BeginScripted()
         {
-            if (!IsScripted)
+            if (!IsScripted && !IsDefeated)
             {
                 StateMachine.ChangeState(Scripted);
             }

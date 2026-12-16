@@ -191,7 +191,26 @@ namespace Enemies
 
         private void Update()
         {
+            if (GameOver.IsOver)
+            {
+                StandDown();
+            }
+
             StateMachine.Tick(Time.deltaTime);
+        }
+
+        /// <summary>
+        /// The run is over: stop the AI and stand idle. Bodies that are dead or flying finish first; a launched
+        /// enemy stands down once it is back on its feet. Checked every frame so late spawns stand down too.
+        /// </summary>
+        private void StandDown()
+        {
+            if (IsScripted || Health.IsDead || IsLaunched || StateMachine.CurrentState == null)
+            {
+                return;
+            }
+
+            BeginScripted();
         }
 
         /// <summary>Called by the spawner right after the enemy is created.</summary>

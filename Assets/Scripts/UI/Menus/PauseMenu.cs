@@ -130,7 +130,8 @@ namespace UI.Menus
         /// <summary>Pauses the game and opens the menu.</summary>
         public void Open()
         {
-            if (state != State.Closed || SceneTransition.IsLoading || GamePause.IsPaused)
+            // No pausing over the Game Over screen (or during the beat before it appears).
+            if (state != State.Closed || SceneTransition.IsLoading || GamePause.IsPaused || GameOver.IsOver)
             {
                 return;
             }
@@ -168,14 +169,9 @@ namespace UI.Menus
             yield return new WaitForEndOfFrame();
 
             ReleaseFrame();
-            RenderTexture capture = RenderTexture.GetTemporary(Screen.width, Screen.height, 0, RenderTextureFormat.ARGB32);
-            ScreenCapture.CaptureScreenshotIntoRenderTexture(capture);
-            blurredFrame = ScreenBlur.Blur(capture, blurMaterial, downsampleSteps, blurIterations, blurSpread);
-            RenderTexture.ReleaseTemporary(capture);
-
+            blurredFrame = ScreenBlur.CaptureScreen(blurMaterial, downsampleSteps, blurIterations, blurSpread);
             background.texture = blurredFrame;
-            // The capture comes back upside down where UVs start at the top (Direct3D, Metal, Vulkan).
-            background.uvRect = SystemInfo.graphicsUVStartsAtTop ? new Rect(0f, 1f, 1f, -1f) : new Rect(0f, 0f, 1f, 1f);
+            background.uvRect = ScreenBlur.CaptureUvRect;
 
             state = State.Open;
             root.blocksRaycasts = true;

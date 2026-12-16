@@ -82,9 +82,16 @@ namespace Player.States
 
         protected HitResult TakeFullHit(in HitInfo hit)
         {
+            // A fatal hit switches to the defeated state (through Health.Died) with this hit's knockback.
+            Player.Defeated.Setup(hit);
             Player.Health.TakeDamage(hit.Damage);
             Player.Combo.Reset();
             Player.NotifyHitTaken(hit);
+            if (Player.Health.IsDead)
+            {
+                return HitResult.Hit;
+            }
+
             Player.HitStun.Setup(hit);
             Machine.ChangeState(Player.HitStun);
             return HitResult.Hit;

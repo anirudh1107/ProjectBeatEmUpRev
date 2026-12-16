@@ -11,6 +11,25 @@ namespace UI
         private static readonly int DirectionId = Shader.PropertyToID("_Direction");
 
         /// <summary>
+        /// UV rect that shows a screen capture the right way up in a RawImage. The capture comes back upside down
+        /// where UVs start at the top (Direct3D, Metal, Vulkan).
+        /// </summary>
+        public static Rect CaptureUvRect => SystemInfo.graphicsUVStartsAtTop ? new Rect(0f, 1f, 1f, -1f) : new Rect(0f, 0f, 1f, 1f);
+
+        /// <summary>
+        /// Captures the finished frame and returns a blurred copy (see <see cref="Blur"/>). Call it after
+        /// WaitForEndOfFrame, and release the result with <see cref="RenderTexture.ReleaseTemporary"/>.
+        /// </summary>
+        public static RenderTexture CaptureScreen(Material material, int downsampleSteps, int iterations, float spread)
+        {
+            RenderTexture capture = RenderTexture.GetTemporary(Screen.width, Screen.height, 0, RenderTextureFormat.ARGB32);
+            ScreenCapture.CaptureScreenshotIntoRenderTexture(capture);
+            RenderTexture blurred = Blur(capture, material, downsampleSteps, iterations, spread);
+            RenderTexture.ReleaseTemporary(capture);
+            return blurred;
+        }
+
+        /// <summary>
         /// Returns a blurred copy of <paramref name="source"/> as a temporary render texture. Release it with
         /// <see cref="RenderTexture.ReleaseTemporary"/>. Without a material the copy is only downsampled.
         /// </summary>

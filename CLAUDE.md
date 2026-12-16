@@ -87,6 +87,12 @@ ProjectBeatEmUpRev is a side-scrolling 2.5D beat 'em up (a belt-scroller). Chara
     - **Items:** Save and Load are greyed out. Exit returns to the main menu after a confirmation.
     - **`Core/GamePause.cs`:** pauses time and audio and restores the previous time scale, so pausing during the kill cam resumes in slow motion. Systems on unscaled time check `GamePause.IsPaused`: KillCam, the encounter wave gap, DialogueBox and ScreenAnnouncer.
     - **Input while paused:** `PlayerInputBehavior` only reports Pause; movement and guard read as released.
+  - **Game over** (`Core/GameOver.cs`, `Level/Conditions/`, `UI/Menus/GameOverMenu.cs`): ends the run and offers Retry or Main Menu.
+    - **Trigger:** `GameOver.Trigger(reason)` is the single place that ends a run, and it raises `GameOver.Triggered` once. Each lose condition is a `GameOverCondition` component; the first is `PlayerDefeatedCondition` (player `Health.Died`), on the `GameOverConditions` object in Stage_01.
+    - **Player:** a fatal hit puts the player in `DefeatedState`, which ignores input and hits, slides with the hit's knockback and holds the `HurtHeavy` pose. There's no death animation yet.
+    - **Enemies:** while `GameOver.IsOver`, each enemy stands down into its scripted idle state (`EnemyController.StandDown`), once it's back on its feet.
+    - **Screen** (`GameOverMenu.prefab` in Stage_01): after `showDelay` (1.25 s real time) the game pauses and "GAME OVER" fades in over a blurred capture of the frame, with RETRY (selected first, reloads the current stage) and MAIN MENU. The pause menu can't open during game over.
+    - **Reset:** `SceneTransition` clears the pause and game over state and resets the time scale before every scene load.
   - **Enemy spawner** (`Enemies/Spawning/EnemySpawner.cs`): spawns enemies just outside the camera view, on a random left or right side, in a random lane (the `Lane_Top` / `Lane_Center` / `Lane_Down` markers). It exposes `Spawn` / `SpawnRandom`, and a test mode keeps a set number of enemies alive.
 
 ## Tech stack

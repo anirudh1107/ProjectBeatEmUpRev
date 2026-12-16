@@ -8,7 +8,8 @@ namespace UI
 {
     /// <summary>
     /// Fades the screen to black, loads a scene and fades back in. The overlay survives the scene change and
-    /// removes itself when done. Leaving a paused game resumes it first, and time scale is reset to normal.
+    /// removes itself when done. Before loading, a paused game is resumed, the game over state is cleared and
+    /// time scale is reset to normal, so the new scene always starts a fresh run.
     /// </summary>
     public class SceneTransition : MonoBehaviour
     {
@@ -58,6 +59,7 @@ namespace UI
             yield return Fade(0f, 1f, fadeDuration);
 
             GamePause.Resume();
+            GameOver.Reset();
             Time.timeScale = 1f;
 
             AsyncOperation loading = SceneManager.LoadSceneAsync(sceneName);
