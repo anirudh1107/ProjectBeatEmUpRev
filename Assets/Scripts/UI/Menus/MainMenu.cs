@@ -4,7 +4,7 @@ using UnityEngine.UI;
 namespace UI.Menus
 {
     /// <summary>
-    /// The title screen: New Game, Load (not available yet), Settings and Exit. New Game loads the first stage,
+    /// The title screen: New Game, Load (hidden until there is a save system), Settings and Exit. New Game loads the first stage,
     /// Exit asks for confirmation and quits. Cancel (Esc, gamepad B) backs out of the settings and the dialog.
     /// </summary>
     public class MainMenu : MonoBehaviour
@@ -37,8 +37,8 @@ namespace UI.Menus
             settingsButton.onClick.AddListener(OnSettings);
             exitButton.onClick.AddListener(OnExit);
 
-            // No save system yet.
-            loadButton.interactable = false;
+            // No save system in the demo: hide Load so keyboard / gamepad navigation skips it.
+            loadButton.gameObject.SetActive(false);
         }
 
         private void OnEnable()
