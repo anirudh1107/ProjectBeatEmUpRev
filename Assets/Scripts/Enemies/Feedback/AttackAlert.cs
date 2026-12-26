@@ -1,10 +1,12 @@
+using Combat;
 using UnityEngine;
 
 namespace Enemies.Feedback
 {
     /// <summary>
     /// Warns the player that an attack is coming: a pulsing "!" above the enemy's head, colored by
-    /// attack kind, plus an optional aim line along the lane for ranged attacks.
+    /// attack kind, plus an optional aim line along the lane for ranged attacks. Kick warnings use their own color
+    /// and can show the icon upside down, so a low attack reads differently from a punch at a glance.
     /// </summary>
     public class AttackAlert : MonoBehaviour
     {
@@ -15,6 +17,12 @@ namespace Enemies.Feedback
         [SerializeField] private Renderer[] iconRenderers;
         [SerializeField] private Material meleeMaterial;
         [SerializeField] private Material rangedMaterial;
+
+        [Tooltip("Material for kick (low attack) warnings. Uses the melee material if left empty.")]
+        [SerializeField] private Material kickMaterial;
+
+        [Tooltip("Shows the icon upside down for kicks, as a \"low\" cue on top of the color.")]
+        [SerializeField] private bool flipIconForKicks = true;
 
         [Tooltip("How much the icon grows at the top of each pulse (0.3 = 30%).")]
         [SerializeField, Min(0f)] private float pulseAmount = 0.3f;
@@ -35,6 +43,18 @@ namespace Enemies.Feedback
         private float hideTime = float.PositiveInfinity;
         private float shownAt;
         private Camera viewCamera;
+        private bool iconFlipped;
+
+        private static readonly Quaternion FlipRotation = Quaternion.Euler(0f, 0f, 180f);
+
+        /// <summary>The alert kind that warns about <paramref name="attack"/>: kicks get their own, punches the melee one.</summary>
+        public static AlertKind KindFor(AttackData attack)
+        {
+            return attack != null && attack.IsKick ? AlertKind.Kick : AlertKind.Melee;
+        }
+
+        /// <summary>The kind of the alert shown last.</summary>
+        public AlertKind CurrentKind { get; private set; }
 
         private void Awake()
         {
@@ -49,7 +69,15 @@ namespace Enemies.Feedback
         /// <summary>Shows the warning icon. It hides itself after <paramref name="duration"/> seconds (0 = until hidden).</summary>
         public void Show(AlertKind kind, float duration)
         {
-            Material material = kind == AlertKind.Melee ? meleeMaterial : rangedMaterial;
+            Material material = kind switch
+            {
+                AlertKind.Ranged => rangedMaterial,
+                AlertKind.Kick => kickMaterial != null ? kickMaterial : meleeMaterial,
+                _ => meleeMaterial
+            };
+
+            CurrentKind = kind;
+            iconFlipped = kind == AlertKind.Kick && flipIconForKicks;
             if (material != null)
             {
                 foreach (Renderer iconRenderer in iconRenderers)
@@ -148,7 +176,7 @@ namespace Enemies.Feedback
 
             if (viewCamera != null)
             {
-                icon.rotation = viewCamera.transform.rotation;
+                icon.rotation = iconFlipped ? viewCamera.transform.rotation * FlipRotation : viewCamera.transform.rotation;
             }
 
             float pulse = 1f + pulseAmount * (0.5f + 0.5f * Mathf.Sin((Time.time - shownAt) * pulseFrequency * Mathf.PI * 2f));

@@ -326,6 +326,8 @@ MonoBehaviour:
   - {fileID: 1426281408698073432}
   meleeMaterial: {fileID: 2100000, guid: 1e4e529100b7ac848b17ccd73665ffc3, type: 2}
   rangedMaterial: {fileID: 2100000, guid: 9899689a477c36f45805028896c345c2, type: 2}
+  kickMaterial: {fileID: 2100000, guid: 5373b2ebf30a35743b71c048b9edf329, type: 2}
+  flipIconForKicks: 1
   pulseAmount: 0.3
   pulseFrequency: 4
   aimLine: {fileID: 0}

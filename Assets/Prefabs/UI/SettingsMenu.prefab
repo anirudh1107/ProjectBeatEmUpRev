@@ -1887,7 +1887,7 @@ MonoBehaviour:
     compositePart: 
     gamepadRebindable: 1
     fixedGamepadLabel: 
-  - label: Dodge
+  - label: Crouch
     actionName: ActionSouth
     compositePart: 
     gamepadRebindable: 1

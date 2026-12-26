@@ -7,6 +7,8 @@ namespace Player.States
     /// Performs one attack of a combo. Animation events switch the hitbox on and off. Presses made
     /// during the attack are buffered and carried out when the clip's ComboWindow event fires,
     /// which keeps chained attacks responsive without cutting the hit short.
+    /// With <see cref="Combat.PlayerCombatConfig.EarlyGuardDodgeCancel"/> on, guard, crouch and dodge cancel a light or
+    /// medium attack straight away, or as soon as its hitbox switches off. Knockout finishers stay committed.
     /// </summary>
     public class AttackState : PlayerState
     {
@@ -21,12 +23,14 @@ namespace Player.States
             Kick,
             Defend,
             Dodge,
+            Crouch,
             Special
         }
 
         private AttackData attack;
         private BufferedAction bufferedAction;
         private bool comboWindowOpen;
+        private bool hitboxLive;
         private float lungeRemaining;
         private float elapsed;
 
@@ -46,6 +50,7 @@ namespace Player.States
         {
             bufferedAction = BufferedAction.None;
             comboWindowOpen = false;
+            hitboxLive = false;
             lungeRemaining = attack.LungeDistance;
             elapsed = 0f;
 
@@ -76,7 +81,17 @@ namespace Player.States
 
         public override void OnDefendPressed() => Buffer(BufferedAction.Defend);
 
-        public override void OnDodge() => Buffer(BufferedAction.Dodge);
+        public override void OnCrouchOrDodgePressed() =>
+            Buffer(Player.Config.CrouchReplacesDodge ? BufferedAction.Crouch : BufferedAction.Dodge);
+
+        /// <summary>A crouch let go of before it could start is dropped; the attack carries on.</summary>
+        public override void OnCrouchOrDodgeReleased()
+        {
+            if (bufferedAction == BufferedAction.Crouch)
+            {
+                bufferedAction = BufferedAction.None;
+            }
+        }
 
         public override void OnSpecial() => Buffer(BufferedAction.Special);
 
@@ -84,15 +99,25 @@ namespace Player.States
         {
             if (IsCurrentAttack(stateHash))
             {
+                hitboxLive = true;
                 Player.Hitbox.Activate(attack);
             }
         }
 
         public override void OnHitboxOff(int stateHash)
         {
-            if (IsCurrentAttack(stateHash))
+            if (!IsCurrentAttack(stateHash))
             {
-                Player.Hitbox.Deactivate();
+                return;
+            }
+
+            hitboxLive = false;
+            Player.Hitbox.Deactivate();
+
+            // A guard or dodge pressed while the hit was live cancels the rest of the attack now.
+            if (IsGuardOrDodge(bufferedAction) && CanCancelEarly)
+            {
+                RunBufferedAction();
             }
         }
 
@@ -125,6 +150,14 @@ namespace Player.States
             return stateHash == attack.AnimatorStateHash;
         }
 
+        /// <summary>True when guard, crouch and dodge may cut this attack short: the setting is on and it isn't a finisher.</summary>
+        private bool CanCancelEarly => Player.Config.EarlyGuardDodgeCancel && attack.Strength != AttackStrength.Knockout;
+
+        private static bool IsGuardOrDodge(BufferedAction action)
+        {
+            return action == BufferedAction.Defend || action == BufferedAction.Dodge || action == BufferedAction.Crouch;
+        }
+
         private void Buffer(BufferedAction action)
         {
             bool isAttack = action == BufferedAction.Punch || action == BufferedAction.Kick;
@@ -136,7 +169,9 @@ namespace Player.States
 
             bufferedAction = action;
 
-            if (comboWindowOpen)
+            // Guard, crouch and dodge cancel at once outside the hitbox's active frames (OnHitboxOff covers the rest).
+            bool cancelNow = IsGuardOrDodge(action) && CanCancelEarly && !hitboxLive;
+            if (comboWindowOpen || cancelNow)
             {
                 RunBufferedAction();
             }
@@ -160,8 +195,17 @@ namespace Player.States
                     StartDefend();
                     break;
                 case BufferedAction.Dodge:
+                    // A dodge still on cooldown doesn't start: the attack, and its combo, carry on untouched.
+                    if (Player.Dodge.IsReady)
+                    {
+                        Player.Combo.MarkAttackEnded(Time.time);
+                        TryStartDodge();
+                    }
+
+                    break;
+                case BufferedAction.Crouch:
                     Player.Combo.MarkAttackEnded(Time.time);
-                    TryStartDodge();
+                    Machine.ChangeState(Player.Crouch);
                     break;
                 case BufferedAction.Special:
                     Player.Combo.MarkAttackEnded(Time.time);

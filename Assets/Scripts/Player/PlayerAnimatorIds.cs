@@ -15,6 +15,7 @@ namespace Player
         public static readonly int DefendHitState = Animator.StringToHash("DefendHit");
         public static readonly int PerfectDefendState = Animator.StringToHash("PerfectDefend");
         public static readonly int DodgeState = Animator.StringToHash("Dodge");
+        public static readonly int CrouchState = Animator.StringToHash("Crouch");
         public static readonly int HurtState = Animator.StringToHash("Hurt");
         public static readonly int HurtHeavyState = Animator.StringToHash("HurtHeavy");
     }

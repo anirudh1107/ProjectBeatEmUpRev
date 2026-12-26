@@ -24,6 +24,12 @@ namespace Combat
 
         public AttackData CurrentAttack { get; private set; }
 
+        /// <summary>
+        /// The character this hitbox belongs to; it is never hit by its own hitbox. Found on the parents by default;
+        /// a detached hitbox such as a thrown projectile gets it from <see cref="SetOwner"/>.
+        /// </summary>
+        public IDamageable Owner => self;
+
         /// <summary>Raised for every target this hitbox reaches, with how the target resolved it.</summary>
         public event UnityAction<IDamageable, HitResult> TargetHit;
 
@@ -34,6 +40,12 @@ namespace Combat
         private void Awake()
         {
             self = GetComponentInParent<IDamageable>();
+        }
+
+        /// <summary>Sets the character this hitbox belongs to (e.g. who threw a projectile). Null means no one.</summary>
+        public void SetOwner(IDamageable owner)
+        {
+            self = owner;
         }
 
         public void Activate(AttackData attack)

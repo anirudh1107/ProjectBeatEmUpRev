@@ -33,7 +33,7 @@ namespace UI.Menus
             new RebindEntry("Move Right", "Move", "right", false, "Left Stick"),
             new RebindEntry("Punch", "ActionNorth"),
             new RebindEntry("Kick", "ActionWest"),
-            new RebindEntry("Dodge", "ActionSouth"),
+            new RebindEntry("Crouch", "ActionSouth"),
             new RebindEntry("Guard", "ActionEast"),
             new RebindEntry("Special", "Special"),
         };

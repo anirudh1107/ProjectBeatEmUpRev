@@ -4,7 +4,8 @@ namespace Combat
 {
     /// <summary>
     /// A thrown object that flies straight along its lane (X axis) and spins. Its <see cref="Hitbox"/> is live
-    /// for the whole flight; it breaks on anything that stops it (hit or block) and passes through dodges.
+    /// for the whole flight and hits any character on its hurtbox layers except its owner (the thrower); it breaks
+    /// on the first one that stops it (hit, block or shield) and passes through dodges and downed bodies.
     /// </summary>
     [RequireComponent(typeof(Hitbox))]
     public class Projectile : MonoBehaviour
@@ -27,6 +28,12 @@ namespace Combat
         private float travelled;
         private float age;
 
+        /// <summary>The character that threw this projectile. Its own throw never hits it.</summary>
+        public IDamageable Owner => hitbox.Owner;
+
+        /// <summary>1 when flying along +X, -1 along -X.</summary>
+        public int Direction => direction;
+
         private void Awake()
         {
             hitbox = GetComponent<Hitbox>();
@@ -42,13 +49,29 @@ namespace Combat
             hitbox.TargetHit -= OnTargetHit;
         }
 
-        /// <summary>Starts the flight along +X (direction 1) or -X (direction -1).</summary>
-        public void Launch(AttackData attack, int flightDirection, float flightSpeed)
+        /// <summary>
+        /// Starts the flight along +X (direction 1) or -X (direction -1). <paramref name="owner"/> is the thrower,
+        /// which the projectile never hits.
+        /// </summary>
+        public void Launch(AttackData attack, int flightDirection, float flightSpeed, IDamageable owner)
+        {
+            speed = flightSpeed;
+            SetOwner(owner);
+            SetDirection(flightDirection);
+            hitbox.Activate(attack);
+        }
+
+        /// <summary>Changes who the projectile belongs to, e.g. if it is ever sent back at its thrower.</summary>
+        public void SetOwner(IDamageable owner)
+        {
+            hitbox.SetOwner(owner);
+        }
+
+        /// <summary>Points the flight along +X (1) or -X (-1).</summary>
+        public void SetDirection(int flightDirection)
         {
             direction = flightDirection >= 0 ? 1 : -1;
-            speed = flightSpeed;
             transform.rotation = Quaternion.LookRotation(new Vector3(direction, 0f, 0f));
-            hitbox.Activate(attack);
         }
 
         private void Update()

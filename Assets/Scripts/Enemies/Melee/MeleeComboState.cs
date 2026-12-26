@@ -137,7 +137,8 @@ namespace Enemies.Melee
 
             if (Owner.Alert != null)
             {
-                Owner.Alert.Show(AlertKind.Melee, Owner.MeleeConfig.FollowUpAlertDuration);
+                // Warn about the hit that follows, so a kick after a punch still shows as a kick.
+                Owner.Alert.Show(AttackAlert.KindFor(combo[index + 1]), Owner.MeleeConfig.FollowUpAlertDuration);
             }
         }
 

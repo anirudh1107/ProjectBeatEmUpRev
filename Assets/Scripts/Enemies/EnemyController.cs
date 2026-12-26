@@ -244,6 +244,34 @@ namespace Enemies
             return StateMachine.CurrentState.HandleHit(hit);
         }
 
+        /// <summary>
+        /// Dazes the enemy for <paramref name="duration"/> seconds without damage (e.g. run over by a charge).
+        /// Dead, launched and scripted enemies are left alone, and a shield stops it like it stops a hit.
+        /// Returns true if the enemy was dazed.
+        /// </summary>
+        public bool TryDaze(float duration, Vector3 from)
+        {
+            if (StateMachine.CurrentState == null || Health.IsDead || IsLaunched || IsScripted)
+            {
+                return false;
+            }
+
+            if (IsShielded)
+            {
+                if (shieldBubble != null)
+                {
+                    shieldBubble.Flash(from);
+                }
+
+                return false;
+            }
+
+            CancelActions();
+            DazedState.Setup(duration);
+            StateMachine.ChangeState(DazedState);
+            return true;
+        }
+
         /// <summary>The enemy that is shielding this one (e.g. a mage), or null.</summary>
         public EnemyController ShieldSource { get; private set; }
 

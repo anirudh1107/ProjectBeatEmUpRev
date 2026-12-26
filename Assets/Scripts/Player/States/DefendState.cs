@@ -52,7 +52,7 @@ namespace Player.States
             released = true;
         }
 
-        public override void OnDodge() => TryStartDodge();
+        public override void OnCrouchOrDodgePressed() => TryStartCrouchOrDodge();
 
         public override HitResult HandleHit(in HitInfo hit)
         {

@@ -32,6 +32,11 @@ namespace Player.Combat
         [Tooltip("Time after an attack ends during which the next press still continues the combo, in seconds.")]
         [SerializeField, Min(0f)] private float comboResetTime = 0.35f;
 
+        [Tooltip("On: guard or dodge pressed during a light or medium attack takes effect at once, or as soon as the "
+            + "hitbox switches off if it is live. Off: it waits for the attack's combo window. Knockout finishers "
+            + "and specials stay committed either way.")]
+        [SerializeField] private bool earlyGuardDodgeCancel = true;
+
         [Header("Special")]
         [Tooltip("Special pressed with no left/right held: hits every enemy around the player.")]
         [SerializeField] private AttackData specialArea;
@@ -61,6 +66,17 @@ namespace Player.Combat
         [Tooltip("The guard stays up at least this long, even if defend is released sooner, in seconds.")]
         [SerializeField, Min(0f)] private float minimumGuardTime = 0.15f;
 
+        [Header("Crouch")]
+        [Tooltip("On: the South button crouches (hold) instead of dodging. Off: it dodges, as before.")]
+        [SerializeField] private bool crouchReplacesDodge = true;
+
+        [Tooltip("Height of the top of the player's hurtbox while crouching, in meters. Punches and thrown bottles "
+            + "start higher than this, so they miss; kicks start lower, so they hit.")]
+        [SerializeField, Min(0.1f)] private float crouchHurtboxTop = 0.75f;
+
+        [Tooltip("Damage multiplier for kicks that hit a crouching player.")]
+        [SerializeField, Min(0f)] private float crouchKickDamageMultiplier = 2f;
+
         [Header("Dodge")]
         [SerializeField, Min(0f)] private float dodgeDistance = 2.2f;
         [SerializeField, Min(0.05f)] private float dodgeDuration = 0.4f;
@@ -79,6 +95,9 @@ namespace Player.Combat
 
         public float ComboResetTime => comboResetTime;
 
+        /// <summary>True when guard and dodge can cancel light and medium attacks before their combo window.</summary>
+        public bool EarlyGuardDodgeCancel => earlyGuardDodgeCancel;
+
         public AttackData SpecialArea => specialArea;
 
         public AttackData SpecialPunch => specialPunch;
@@ -96,6 +115,12 @@ namespace Player.Combat
         public float BlockPushback => blockPushback;
 
         public float MinimumGuardTime => minimumGuardTime;
+
+        public bool CrouchReplacesDodge => crouchReplacesDodge;
+
+        public float CrouchHurtboxTop => crouchHurtboxTop;
+
+        public float CrouchKickDamageMultiplier => crouchKickDamageMultiplier;
 
         public float DodgeDistance => dodgeDistance;
 

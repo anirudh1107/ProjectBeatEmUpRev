@@ -10,6 +10,7 @@ namespace Player
     /// Move gives a 2D vector; the four action buttons match the controller face buttons
     /// (keyboard I / J / K / L = North / West / South / East). Special is R1 on the gamepad and E on the keyboard,
     /// Pause is Start / Esc. While the game is paused only Pause is reported; movement and guard read as released.
+    /// South (crouch) stays held through a pause if the button is still down on resume.
     /// </summary>
     [RequireComponent(typeof(PlayerInput))]
     public class PlayerInputBehavior : MonoBehaviour
@@ -27,10 +28,14 @@ namespace Player
         /// <summary>True while the East button is held (used for hold-to-guard).</summary>
         public bool IsActionEastHeld { get; private set; }
 
+        /// <summary>True while the South button is held (used for hold-to-crouch).</summary>
+        public bool IsActionSouthHeld { get; private set; }
+
         public event UnityAction<Vector2> MoveChanged;
         public event UnityAction ActionNorthPressed;
         public event UnityAction ActionWestPressed;
         public event UnityAction ActionSouthPressed;
+        public event UnityAction ActionSouthReleased;
         public event UnityAction ActionEastPressed;
         public event UnityAction ActionEastReleased;
         public event UnityAction SpecialPressed;
@@ -72,6 +77,7 @@ namespace Player
             actionNorth.performed += OnActionNorth;
             actionWest.performed += OnActionWest;
             actionSouth.performed += OnActionSouth;
+            actionSouth.canceled += OnActionSouthCanceled;
             actionEast.performed += OnActionEast;
             actionEast.canceled += OnActionEastCanceled;
             specialAction.performed += OnSpecial;
@@ -86,6 +92,7 @@ namespace Player
             actionNorth.performed -= OnActionNorth;
             actionWest.performed -= OnActionWest;
             actionSouth.performed -= OnActionSouth;
+            actionSouth.canceled -= OnActionSouthCanceled;
             actionEast.performed -= OnActionEast;
             actionEast.canceled -= OnActionEastCanceled;
             specialAction.performed -= OnSpecial;
@@ -94,6 +101,7 @@ namespace Player
 
             SetMoveInput(Vector2.zero);
             IsActionEastHeld = false;
+            IsActionSouthHeld = false;
         }
 
         private void OnMove(InputAction.CallbackContext context)
@@ -135,10 +143,32 @@ namespace Player
 
         private void OnActionSouth(InputAction.CallbackContext context)
         {
+            if (GamePause.IsPaused)
+            {
+                return;
+            }
+
+            IsActionSouthHeld = true;
+            ActionSouthPressed?.Invoke();
+        }
+
+        private void OnActionSouthCanceled(InputAction.CallbackContext context)
+        {
             if (!GamePause.IsPaused)
             {
-                ActionSouthPressed?.Invoke();
+                ReleaseSouth();
             }
+        }
+
+        private void ReleaseSouth()
+        {
+            if (!IsActionSouthHeld)
+            {
+                return;
+            }
+
+            IsActionSouthHeld = false;
+            ActionSouthReleased?.Invoke();
         }
 
         private void OnSpecial(InputAction.CallbackContext context)
@@ -187,7 +217,8 @@ namespace Player
 
         /// <summary>
         /// Releases held input on pause and picks movement back up on resume. Guard needs a fresh press after
-        /// resuming, since gamepad East is also the menu's back button.
+        /// resuming, since gamepad East is also the menu's back button. A crouch held through the pause carries on
+        /// if South is still down on resume; a South press made in the menu (gamepad confirm) never starts one.
         /// </summary>
         private void OnPauseChanged(bool paused)
         {
@@ -199,6 +230,10 @@ namespace Player
             }
 
             SetMoveInput(moveAction.ReadValue<Vector2>());
+            if (!actionSouth.IsPressed())
+            {
+                ReleaseSouth();
+            }
         }
     }
 }

@@ -3,12 +3,16 @@ using UnityEngine;
 
 namespace Player.States
 {
-    /// <summary>Idle and walking: 8-way movement on the X/Z plane. Every action starts from here.</summary>
+    /// <summary>
+    /// Idle and walking: 8-way movement on the X/Z plane. Every action starts from here. Coming back here with the
+    /// crouch button still held (after an attack, a hit or a guard) goes straight back into the crouch.
+    /// </summary>
     public class LocomotionState : PlayerState
     {
         private const float IdleFadeDuration = 0.15f;
 
         private bool hasEnteredBefore;
+        private bool checkHeldCrouch;
 
         public LocomotionState(PlayerController player) : base(player)
         {
@@ -23,6 +27,7 @@ namespace Player.States
             }
 
             hasEnteredBefore = true;
+            checkHeldCrouch = true;
         }
 
         public override void Exit()
@@ -32,6 +37,16 @@ namespace Player.States
 
         public override void Tick(float deltaTime)
         {
+            if (checkHeldCrouch)
+            {
+                checkHeldCrouch = false;
+                if (Player.Config.CrouchReplacesDodge && Player.InputBehavior.IsActionSouthHeld)
+                {
+                    Machine.ChangeState(Player.Crouch);
+                    return;
+                }
+            }
+
             Vector2 direction = Player.MoveDirection;
             Vector3 velocity = new Vector3(direction.x * Player.HorizontalSpeed, 0f, direction.y * Player.DepthSpeed);
 
@@ -50,7 +65,7 @@ namespace Player.States
 
         public override void OnDefendPressed() => StartDefend();
 
-        public override void OnDodge() => TryStartDodge();
+        public override void OnCrouchOrDodgePressed() => TryStartCrouchOrDodge();
 
         public override void OnSpecial() => TryStartSpecial();
     }

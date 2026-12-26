@@ -170,7 +170,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Combat.Hitbox
   hurtboxLayers:
     serializedVersion: 2
-    m_Bits: 128
+    m_Bits: 192
   laneTolerance: 0.35
 --- !u!114 &1348844598319450347
 MonoBehaviour:

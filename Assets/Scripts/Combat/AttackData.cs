@@ -10,6 +10,8 @@ namespace Combat
     public class AttackData : ScriptableObject
     {
         [Header("Identity")]
+        [Tooltip("Punch or kick. Kicks hit a crouching player (low) and deal extra damage to them; punches and "
+            + "thrown objects pass over a crouch because their hitboxes are high.")]
         [SerializeField] private AttackType type = AttackType.Punch;
         [SerializeField] private AttackStrength strength = AttackStrength.Light;
 
@@ -44,6 +46,9 @@ namespace Combat
         [SerializeField, Min(0f)] private float laneReach;
 
         public AttackType Type => type;
+
+        /// <summary>True for kicks: low attacks that hit a crouching player for extra damage.</summary>
+        public bool IsKick => type == AttackType.Kick;
 
         public AttackStrength Strength => strength;
 

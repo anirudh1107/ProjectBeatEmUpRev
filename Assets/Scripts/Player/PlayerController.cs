@@ -11,7 +11,8 @@ namespace Player
     /// <summary>
     /// The player's state machine context. Owns the components and tunables the states share,
     /// and forwards input, animation events and incoming hits to the active <see cref="PlayerState"/>.
-    /// Buttons: North = Punch, West = Kick, East = Defend (hold), South = Dodge, Special = special attack.
+    /// Buttons: North = Punch, West = Kick, East = Defend (hold), South = Crouch (hold) or Dodge (see
+    /// <see cref="PlayerCombatConfig.CrouchReplacesDodge"/>), Special = special attack.
     /// </summary>
     [RequireComponent(typeof(CharacterController), typeof(PlayerInputBehavior), typeof(Health))]
     [RequireComponent(typeof(Hitbox))]
@@ -40,6 +41,9 @@ namespace Player
 
         [Tooltip("Relay on the animator object that forwards animation events. Found on the animator if left empty.")]
         [SerializeField] private AnimationEventRelay animationEventRelay;
+
+        [Tooltip("The player's hurtbox, lowered while crouching. Found in children if left empty.")]
+        [SerializeField] private Hurtbox hurtbox;
 
         /// <summary>Snapped move direction: each axis is -1, 0 or 1 (x = stage X, y = depth Z).</summary>
         public Vector2 MoveDirection { get; private set; }
@@ -76,6 +80,11 @@ namespace Player
 
         public DodgeState Dodge { get; private set; }
 
+        public CrouchState Crouch { get; private set; }
+
+        /// <summary>True while the hurtbox is lowered for a crouch.</summary>
+        public bool IsCrouching { get; private set; }
+
         public HitStunState HitStun { get; private set; }
 
         public SpecialAttackState Special { get; private set; }
@@ -96,6 +105,9 @@ namespace Player
 
         private CharacterController characterController;
         private bool isWalking;
+        private CapsuleCollider hurtboxCapsule;
+        private float standingHurtboxHeight;
+        private Vector3 standingHurtboxCenter;
 
         private void Awake()
         {
@@ -125,6 +137,18 @@ namespace Player
                 Debug.LogError("PlayerController needs a PlayerCombatConfig.", this);
             }
 
+            if (hurtbox == null)
+            {
+                hurtbox = GetComponentInChildren<Hurtbox>();
+            }
+
+            hurtboxCapsule = hurtbox != null ? hurtbox.GetComponent<CapsuleCollider>() : null;
+            if (hurtboxCapsule != null)
+            {
+                standingHurtboxHeight = hurtboxCapsule.height;
+                standingHurtboxCenter = hurtboxCapsule.center;
+            }
+
             FacingDirection = Vector3.Dot(transform.forward, Vector3.right) >= 0f ? 1 : -1;
             GroundY = transform.position.y;
 
@@ -134,6 +158,7 @@ namespace Player
             Attack = new AttackState(this);
             Defend = new DefendState(this);
             Dodge = new DodgeState(this);
+            Crouch = new CrouchState(this);
             HitStun = new HitStunState(this);
             Special = new SpecialAttackState(this);
             Scripted = new ScriptedState(this);
@@ -148,7 +173,8 @@ namespace Player
             InputBehavior.ActionWestPressed += OnKickPressed;
             InputBehavior.ActionEastPressed += OnDefendPressed;
             InputBehavior.ActionEastReleased += OnDefendReleased;
-            InputBehavior.ActionSouthPressed += OnDodgePressed;
+            InputBehavior.ActionSouthPressed += OnCrouchOrDodgePressed;
+            InputBehavior.ActionSouthReleased += OnCrouchOrDodgeReleased;
             InputBehavior.SpecialPressed += OnSpecialPressed;
             Health.Died += OnDied;
             GameOver.Triggered += OnGameOver;
@@ -171,7 +197,8 @@ namespace Player
             InputBehavior.ActionWestPressed -= OnKickPressed;
             InputBehavior.ActionEastPressed -= OnDefendPressed;
             InputBehavior.ActionEastReleased -= OnDefendReleased;
-            InputBehavior.ActionSouthPressed -= OnDodgePressed;
+            InputBehavior.ActionSouthPressed -= OnCrouchOrDodgePressed;
+            InputBehavior.ActionSouthReleased -= OnCrouchOrDodgeReleased;
             InputBehavior.SpecialPressed -= OnSpecialPressed;
             Health.Died -= OnDied;
             GameOver.Triggered -= OnGameOver;
@@ -293,6 +320,34 @@ namespace Player
         public void ClearHorizontalLimits()
         {
             HasHorizontalLimits = false;
+        }
+
+        /// <summary>
+        /// Lowers the hurtbox so its top sits at <see cref="PlayerCombatConfig.CrouchHurtboxTop"/> (high attacks pass
+        /// over), or restores the standing hurtbox.
+        /// </summary>
+        public void SetCrouching(bool crouching)
+        {
+            if (IsCrouching == crouching || hurtboxCapsule == null)
+            {
+                return;
+            }
+
+            IsCrouching = crouching;
+            if (!crouching)
+            {
+                hurtboxCapsule.height = standingHurtboxHeight;
+                hurtboxCapsule.center = standingHurtboxCenter;
+                return;
+            }
+
+            // Work in the hurtbox's local space; a capsule is never shorter than its diameter.
+            Transform box = hurtboxCapsule.transform;
+            float scaleY = Mathf.Abs(box.lossyScale.y);
+            float top = (transform.position.y + combatConfig.CrouchHurtboxTop - box.position.y) / scaleY;
+            float height = Mathf.Max(top, hurtboxCapsule.radius * 2f);
+            hurtboxCapsule.height = height;
+            hurtboxCapsule.center = new Vector3(standingHurtboxCenter.x, top - height * 0.5f, standingHurtboxCenter.z);
         }
 
         /// <summary>Half width of the player's collision capsule.</summary>
@@ -444,7 +499,9 @@ namespace Player
 
         private void OnDefendReleased() => StateMachine.CurrentState.OnDefendReleased();
 
-        private void OnDodgePressed() => StateMachine.CurrentState.OnDodge();
+        private void OnCrouchOrDodgePressed() => StateMachine.CurrentState.OnCrouchOrDodgePressed();
+
+        private void OnCrouchOrDodgeReleased() => StateMachine.CurrentState.OnCrouchOrDodgeReleased();
 
         private void OnSpecialPressed() => StateMachine.CurrentState.OnSpecial();
 

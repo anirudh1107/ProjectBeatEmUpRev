@@ -65,7 +65,7 @@ namespace Enemies.Ranged
             }
 
             Projectile projectile = Instantiate(config.ProjectilePrefab, GetLaunchPoint(), Quaternion.identity);
-            projectile.Launch(config.ProjectileAttack, FacingDirection, config.ProjectileSpeed);
+            projectile.Launch(config.ProjectileAttack, FacingDirection, config.ProjectileSpeed, this);
         }
     }
 }

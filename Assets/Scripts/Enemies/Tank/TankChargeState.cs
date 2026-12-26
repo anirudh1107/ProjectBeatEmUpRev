@@ -9,7 +9,8 @@ namespace Enemies.Tank
     /// <summary>
     /// Rushes straight along the lane with the charge hitbox live. Hitting the player ends it in a skid; running into
     /// a knockback prop (barrel) or the edge of the zone leaves the tank dazed. Breakable props in the way are
-    /// smashed. A charge that hits nothing skids to a stop after its max distance.
+    /// smashed, and other enemies it runs through are dazed (once each, no damage, bosses skipped) without slowing
+    /// it down. A charge that hits nothing skids to a stop after its max distance.
     /// </summary>
     public class TankChargeState : EnemyState<TankEnemy>
     {
@@ -23,6 +24,7 @@ namespace Enemies.Tank
         private readonly Collider[] overlaps = new Collider[MaxOverlaps];
         private HashSet<IImpactReceiver> touching = new HashSet<IImpactReceiver>();
         private HashSet<IImpactReceiver> touchingNow = new HashSet<IImpactReceiver>();
+        private readonly HashSet<EnemyController> stunned = new HashSet<EnemyController>();
 
         private int direction;
         private float travelled;
@@ -46,6 +48,7 @@ namespace Enemies.Tank
             travelled = 0f;
             skidding = false;
             blockedFrames = 0;
+            stunned.Clear();
 
             // Props the tank already stands next to don't count as crashes.
             touching.Clear();
@@ -91,6 +94,7 @@ namespace Enemies.Tank
             Owner.Move(new Vector3(direction * step, 0f, 0f));
             float moved = Mathf.Abs(Owner.transform.position.x - startX);
             travelled += moved;
+            StunEnemiesInPath();
 
             if (CheckPropCrash() || ReachedZoneEdge() || IsBlocked(moved, step))
             {
@@ -114,6 +118,38 @@ namespace Enemies.Tank
             skidding = true;
             skidTimer = Owner.TankConfig.SkidDuration;
             Owner.Hitbox.Deactivate();
+        }
+
+        /// <summary>
+        /// Dazes the other enemies whose bodies the tank is passing through. Characters don't collide, so they never
+        /// slow the charge. Each one is dazed once per charge; bosses keep their super armor.
+        /// </summary>
+        private void StunEnemiesInPath()
+        {
+            Vector3 position = Owner.transform.position;
+            float stunDuration = Owner.TankConfig.ChargeStunDuration;
+            IReadOnlyList<EnemyController> enemies = EnemyController.Active;
+
+            for (int i = 0; i < enemies.Count; i++)
+            {
+                EnemyController enemy = enemies[i];
+                if (enemy == null || enemy == Owner || enemy.Config.IsBoss || stunned.Contains(enemy))
+                {
+                    continue;
+                }
+
+                Vector3 offset = enemy.transform.position - position;
+                offset.y = 0f;
+                float reach = Owner.BodyRadius + enemy.BodyRadius;
+                if (offset.sqrMagnitude > reach * reach)
+                {
+                    continue;
+                }
+
+                // Counted even when a shield blocks it, so the bubble only flashes once.
+                stunned.Add(enemy);
+                enemy.TryDaze(stunDuration, position);
+            }
         }
 
         /// <summary>Reports the crash to props ahead that the tank just ran into. True if one stops it (a knockback prop).</summary>

@@ -61,6 +61,9 @@ namespace Enemies.Tank
         [Tooltip("How long the tank is dazed after the player perfectly defends its charge, in seconds.")]
         [SerializeField, Min(0f)] private float perfectDefendDazeDuration = 1.8f;
 
+        [Tooltip("How long other enemies the charge runs through are dazed, in seconds (no damage; bosses are skipped).")]
+        [SerializeField, Min(0f)] private float chargeStunDuration = 1.2f;
+
         public float PreferredDistance => preferredDistance;
 
         public float MinChargeStartDistance => minChargeStartDistance;
@@ -94,5 +97,7 @@ namespace Enemies.Tank
         public float WallDazeDuration => wallDazeDuration;
 
         public float PerfectDefendDazeDuration => perfectDefendDazeDuration;
+
+        public float ChargeStunDuration => chargeStunDuration;
     }
 }

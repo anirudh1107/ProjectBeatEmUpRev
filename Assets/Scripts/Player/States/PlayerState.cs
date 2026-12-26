@@ -49,7 +49,12 @@ namespace Player.States
         {
         }
 
-        public virtual void OnDodge()
+        /// <summary>The South button was pressed: crouch or dodge, depending on the combat config.</summary>
+        public virtual void OnCrouchOrDodgePressed()
+        {
+        }
+
+        public virtual void OnCrouchOrDodgeReleased()
         {
         }
 
@@ -82,9 +87,15 @@ namespace Player.States
 
         protected HitResult TakeFullHit(in HitInfo hit)
         {
+            return TakeFullHit(hit, 1f);
+        }
+
+        /// <summary>Takes the hit in full, with its damage scaled by <paramref name="damageMultiplier"/>.</summary>
+        protected HitResult TakeFullHit(in HitInfo hit, float damageMultiplier)
+        {
             // A fatal hit switches to the defeated state (through Health.Died) with this hit's knockback.
             Player.Defeated.Setup(hit);
-            Player.Health.TakeDamage(hit.Damage);
+            Player.Health.TakeDamage(hit.Damage * damageMultiplier);
             Player.Combo.Reset();
             Player.NotifyHitTaken(hit);
             if (Player.Health.IsDead)
@@ -108,6 +119,18 @@ namespace Player.States
 
             Player.Attack.Setup(attack);
             Machine.ChangeState(Player.Attack);
+        }
+
+        /// <summary>Crouches or dodges, whichever the South button does (see PlayerCombatConfig.CrouchReplacesDodge).</summary>
+        protected bool TryStartCrouchOrDodge()
+        {
+            if (Player.Config.CrouchReplacesDodge)
+            {
+                Machine.ChangeState(Player.Crouch);
+                return true;
+            }
+
+            return TryStartDodge();
         }
 
         protected bool TryStartDodge()

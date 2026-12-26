@@ -38,6 +38,7 @@ MonoBehaviour:
     second: 0
     third: 0
   comboResetTime: 0.35
+  earlyGuardDodgeCancel: 1
   specialArea: {fileID: 11400000, guid: b13b1fe41b5ed504e8098a648170a01a, type: 2}
   specialPunch: {fileID: 11400000, guid: cab7264f5dfbb814ba07132c285b9b89, type: 2}
   specialCost: 40

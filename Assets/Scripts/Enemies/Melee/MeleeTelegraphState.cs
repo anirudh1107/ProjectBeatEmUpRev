@@ -1,9 +1,13 @@
+using Combat;
 using Enemies.Feedback;
 using Enemies.States;
 
 namespace Enemies.Melee
 {
-    /// <summary>Stands still facing the player and shows the attack warning, then starts a random combo.</summary>
+    /// <summary>
+    /// Picks a random combo, then stands still facing the player and shows the warning for its first attack (a kick
+    /// warning looks different from a punch one), then starts the combo.
+    /// </summary>
     public class MeleeTelegraphState : EnemyState<MeleeEnemy>
     {
         private float timer;
@@ -20,9 +24,13 @@ namespace Enemies.Melee
             Owner.StopMoving();
             Owner.FaceTarget();
 
+            AttackData[] combo = Owner.MeleeConfig.PickCombo();
+            Owner.Combo.Setup(combo);
+
             if (Owner.Alert != null)
             {
-                Owner.Alert.Show(AlertKind.Melee, timer);
+                AttackData first = combo != null && combo.Length > 0 ? combo[0] : null;
+                Owner.Alert.Show(AttackAlert.KindFor(first), timer);
             }
         }
 
@@ -33,7 +41,6 @@ namespace Enemies.Melee
 
             if (timer <= 0f)
             {
-                Owner.Combo.Setup(Owner.MeleeConfig.PickCombo());
                 Machine.ChangeState(Owner.Combo);
             }
         }

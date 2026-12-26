@@ -21,5 +21,6 @@ MonoBehaviour:
   animatorStateName: KickKnockout
   animationSpeed: 1
   lungeDistance: 0.3
-  hitboxOffset: {x: 0, y: 1.4, z: 1.3}
-  hitboxSize: {x: 0.7, y: 1.1, z: 1.4}
+  hitboxOffset: {x: 0, y: 1.225, z: 1.3}
+  hitboxSize: {x: 0.7, y: 1.45, z: 1.4}
+  laneReach: 0
